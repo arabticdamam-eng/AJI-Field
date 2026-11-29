@@ -2216,7 +2216,8 @@ function vMine(){
   mineMaint();
 }
 async function mineMaint(){ let L; try{ L=await api('qdMyMaint',S.tok); }catch(e){ return; } const box=$('#mymt'); if(!box||!L.length) return;
-  box.innerHTML=`<div class="card" style="margin-bottom:10px"><b>إشعارات الصيانة المسندة إليك</b> <span class="muted">(${L.length})</span><div class="tw" style="max-height:40vh;margin-top:6px"><table><thead><tr><th>D9</th><th>التاريخ</th><th>المكتب</th><th>المقاول</th><th>المحطة</th><th>وصف العمل</th><th>الحالة</th><th>ملف الجودة</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.d9)}</b></td><td>${esc(x.date)}</td><td>${esc(x.office)}</td><td>${esc(x.contractor)}</td><td>${esc(x.station)}</td><td class="wrap"><span>${esc(x.work_desc)}</span></td><td>${esc(x.status)}</td><td>${mqCell(x)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const card=(ttl,L)=>L.length?`<div class="card" style="margin-bottom:10px"><b>${ttl}</b> <span class="muted">(${L.length})</span><div class="tw" style="max-height:40vh;margin-top:6px"><table><thead><tr><th>D9</th><th>التاريخ</th><th>المكتب</th><th>المقاول</th><th>المحطة</th><th>وصف العمل</th><th>الحالة</th><th>ملف الجودة</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.d9)}</b></td><td>${esc(x.date)}</td><td>${esc(x.office)}</td><td>${esc(x.contractor)}</td><td>${esc(x.station)}</td><td class="wrap"><span>${esc(x.work_desc)}</span></td><td>${esc(x.status)}</td><td>${mqCell(x)}</td></tr>`).join('')}</tbody></table></div></div>`:'';
+  box.innerHTML=card('إشعارات الصيانة المسندة إليك',L.filter(x=>x.mine))+card('ملفات صيانة بانتظار مراجعتك',L.filter(x=>!x.mine));
   box.querySelectorAll('.qfb[data-mq]').forEach(el=>el.onclick=()=>qdModal('D9:'+el.dataset.mq)); }
 
 function vStalled(){
