@@ -3962,9 +3962,10 @@ async function vMaint(){
     commit:async x=>{ const row=await api('saveMaint',S.tok,x); R.rows.push(row); return obj(row); }, done:o=>'أُضيف الإشعار '+(o.d9||o.d1) }:null;
   sheet(L, ['id','date','d9','wofiles','d1','office','contractor','station','geo','work_type','work_desc','engineer','status'].concat(MCHK,['inv_aji','inv_con','notes']), {ad:AD, migrate:c=>{ const M=['mvio','mqf','matt','mcinv','msf']; let put=c.includes('wofiles'), out=[]; c.forEach(k=>{ if(M.includes(k)){ if(!put){ out.push('wofiles'); put=true; } return; } out.push(k); }); return out; }, hide:['station_url'] /* رابط المحطة أُلغي من الصيانة (المالك 09-11) */, draft:null /* الإنشاء من «+ إشعار جديد» وحده */,
     kf:{podup:{label:'⚠️ PO مكرر',fn:o=>poDup(o).length>0},attno:{label:'لم يتم الإرفاق (دون الملغي وغير المنفَّذ)',fn:o=>mtAttBase(o)&&String(o.attach||'').trim()!=='تم'},pono:{label:'منفَّذ بلا PO',fn:o=>o.status==='تم التنفيذ'&&!mtHasPo(o)},done:{label:'تم التنفيذ',fn:o=>o.status==='تم التنفيذ'}, open:{label:'لم يُنفّذ / جارٍ',fn:o=>o.status==='لم يتم التنفيذ'||o.status==='جار التنفيذ'}, cancel:{label:'ملغي',fn:o=>o.status==='ملغي'}, inv:{label:'لها فاتورة أرابتك',fn:o=>numOf(o.inv_aji)>0}},
-    kpis:`<div id="mk" class="kpis"></div>`+(R.can&&R.admin!==false?`<div class="bar"><label>نسبة إنجاز الصيانة والطوارئ في التقرير الشهري % <input id="mpct" value="${esc(R.pct||'')}" style="width:70px" inputmode="decimal"></label><button id="mpsave">حفظ النسبة</button>${S.B.admin?`<label style="margin-inline-start:16px">التعديل المباشر في الجدول <select id="mgrid">${Object.keys(MT_GRID_L).map(k=>`<option value="${k}"${(R.grid||'admin')===k?' selected':''}>${esc(MT_GRID_L[k])}</option>`).join('')}</select></label>`:''}</div>`:(R.pct!==''&&R.pct!=null?`<div class="muted" style="margin-bottom:8px">نسبة إنجاز الصيانة في التقرير الشهري: ${esc(R.pct)}%</div>`:''))});
+    kpis:`<div id="mk" class="kpis"></div>`+(R.can&&R.admin!==false?`<div class="bar"><label>نسبة إنجاز الصيانة والطوارئ في التقرير الشهري % <input id="mpct" value="${esc(R.pct||'')}" style="width:70px" inputmode="decimal"></label><button id="mpsave">حفظ النسبة</button><label style="margin-inline-start:16px">نسبة PDC من فواتير المقاول % <input id="mpdc" value="${esc(R.pdc_pct||12)}" style="width:60px" inputmode="decimal"></label><button id="mpdsave">حفظ</button>${S.B.admin?`<label style="margin-inline-start:16px">التعديل المباشر في الجدول <select id="mgrid">${Object.keys(MT_GRID_L).map(k=>`<option value="${k}"${(R.grid||'admin')===k?' selected':''}>${esc(MT_GRID_L[k])}</option>`).join('')}</select></label>`:''}</div>`:(R.pct!==''&&R.pct!=null?`<div class="muted" style="margin-bottom:8px">نسبة إنجاز الصيانة في التقرير الشهري: ${esc(R.pct)}%</div>`:''))});
   if($('#minv')) $('#minv').onclick=()=>vMaintInv('');
   if($('#mgrid')) $('#mgrid').onchange=()=>api('setMaintGrid',S.tok,$('#mgrid').value).then(v=>{ R.grid=v; toast('التعديل المباشر: '+MT_GRID_L[v]); shell(); }).catch(e=>toast(e.message));
+  if($('#mpdsave')) $('#mpdsave').onclick=()=>api('setMaintPdc',S.tok,$('#mpdc').value).then(p=>{ R.pdc_pct=p; S.rpMeta=null; toast('تم حفظ نسبة PDC'); }).catch(e=>toast(e.message));
   if($('#mpsave')) $('#mpsave').onclick=()=>api('setMaintPct',S.tok,$('#mpct').value).then(p=>{ R.pct=p; S.rpMeta=null; toast('تم حفظ نسبة إنجاز الصيانة'); }).catch(e=>toast(e.message));
   // حقول النموذج تُبنى من أعمدة الصيانة نفسها لا بتعداد يدوي: أي عمود يُضاف
   // لاحقاً يظهر هنا تلقائياً. (D2 كان موجوداً في الورقة وغائباً عن النموذج،
@@ -4055,8 +4056,8 @@ function buildReport(maint,month,share,flt,offs){ const RP_SHARE=(+share>0?+shar
     const rows=[{label:'Metering Unit ('+small.length+')',pdc:r2(c),aji:r2(c*RP_SHARE),pct:Math.round(p*10000)/10000,sar:r2(c*RP_SHARE*p)}].concat(big.map(o=>{ const pc=bigPct(o)/100;
       return {wo:o.wo,key:o.key,pdc:r2(+o.cost),aji:r2(+o.cost*RP_SHARE),pct:pc,sar:r2(+o.cost*RP_SHARE*pc),contractor:o.contractor,office:o.office,manual:bigManual(o)?1:0}; }));
     const t=k=>r2(rows.reduce((s,x)=>s+x[k],0)); return {en,ar,rows,skip:sk,tot:{pdc:t('pdc'),aji:t('aji'),sar:t('sar')}}; });
-  const mp=(+maint.pct||0)/100, m={n:maint.n,aji:r2(maint.sum),pct:mp,sar:r2(maint.sum*mp)};
-  const g=k=>r2(sites.reduce((x,y)=>x+y.tot[k],0)+(k==='pdc'?0:m[k])), aji=g('aji'), sar=g('sar');
+  const mp=(+maint.pct||0)/100, m={n:maint.n,pdc:r2(+maint.pdc||0),aji:r2(maint.sum),pct:mp,sar:r2(maint.sum*mp)};
+  const g=k=>r2(sites.reduce((x,y)=>x+y.tot[k],0)+m[k]), aji=g('aji'), sar=g('sar');
   return {sites,maint:m,cum:{pdc:g('pdc'),aji,sar,pct:aji?Math.round(sar/aji*10000)/10000:0},month:month||'',made:S.B.today,share:Math.round(RP_SHARE*10000)/100,bad,noCost,late,skip};
 }
 // several projects in one report: each project's own report (its offices, share and maintenance), the sites named with the project
@@ -4064,9 +4065,9 @@ async function pjReport(pids,month,M){ const parts=[];
   for(const p of pjList().filter(x=>pids.includes(x.id))){
     if(p.id===pjCur()) parts.push({name:p.name,rep:buildReport(M.maint,month,M.share)});
     else { const pd=await pjData(p.id), m=pd.meta?pd.meta.maint:{n:0,sum:0,pct:0}; parts.push({name:p.name,rep:withProject(pd,()=>buildReport(m,month,+((pd.settings||{}).rp_share)||60))}); } }
-  const sites=[], m={n:0,aji:0,sar:0}; parts.forEach(({name,rep})=>{ rep.sites.forEach(x=>sites.push(Object.assign({},x,{en:name+' — '+x.en}))); m.n+=+rep.maint.n||0; m.aji+=+rep.maint.aji||0; m.sar+=+rep.maint.sar||0; });
-  const g=k=>r2(sites.reduce((a,y)=>a+y.tot[k],0)+(k==='pdc'?0:m[k])), aji=g('aji'), sar=g('sar');
-  return {sites,maint:{n:m.n,aji:r2(m.aji),sar:r2(m.sar),pct:m.aji?Math.round(m.sar/m.aji*10000)/10000:0},cum:{pdc:g('pdc'),aji,sar,pct:aji?Math.round(sar/aji*10000)/10000:0},month:month||'',made:S.B.today,share:0,bad:[].concat(...parts.map(x=>x.rep.bad||[])),multi:parts.map(x=>x.name)}; }
+  const sites=[], m={n:0,pdc:0,aji:0,sar:0}; parts.forEach(({name,rep})=>{ rep.sites.forEach(x=>sites.push(Object.assign({},x,{en:name+' — '+x.en}))); m.n+=+rep.maint.n||0; m.pdc+=+rep.maint.pdc||0; m.aji+=+rep.maint.aji||0; m.sar+=+rep.maint.sar||0; });
+  const g=k=>r2(sites.reduce((a,y)=>a+y.tot[k],0)+m[k]), aji=g('aji'), sar=g('sar');
+  return {sites,maint:{n:m.n,pdc:r2(m.pdc),aji:r2(m.aji),sar:r2(m.sar),pct:m.aji?Math.round(m.sar/m.aji*10000)/10000:0},cum:{pdc:g('pdc'),aji,sar,pct:aji?Math.round(sar/aji*10000)/10000:0},month:month||'',made:S.B.today,share:0,bad:[].concat(...parts.map(x=>x.rep.bad||[])),multi:parts.map(x=>x.name)}; }
 const RPH=['Site','Scheme Number<br>(Meter Units+Projects)','Total Project Cost -PDC','Total Project Cost -AJI','Project Progress',' Progress (SAR)'];
 const m2=x=>(+x||0)?(+x).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2}):'-';
 function reportHtml(rep,edit){
@@ -4077,8 +4078,8 @@ function reportHtml(rep,edit){
       +`<tr class="tot"><td>Total</td><td></td><td>${m2(s.tot.pdc)}</td><td>${m2(s.tot.aji)}</td><td></td><td>${m2(s.tot.sar)}</td><td class="x"></td><td class="x"></td></tr>`).join('');
   const m=rep.maint;
   return `<table class="rpt"><thead><tr>${RPH.map(h=>`<th>${h}</th>`).join('')}<th class="x"></th><th class="x"></th></tr></thead><tbody>${body}
-    <tr><td class="site">Maintenance &amp; Emergency</td><td>العدد ${m.n}</td><td></td><td>${m2(m.aji)}</td><td>${pc(m.pct)}</td><td>${m2(m.sar)}</td><td class="x"></td><td class="x"></td></tr>
-    <tr class="tot"><td>Total</td><td></td><td>${m2(0)}</td><td>${m2(m.aji)}</td><td></td><td>${m2(m.sar)}</td><td class="x"></td><td class="x"></td></tr>
+    <tr><td class="site">Maintenance &amp; Emergency</td><td>العدد ${m.n}</td><td>${m2(m.pdc||0)}</td><td>${m2(m.aji)}</td><td>${pc(m.pct)}</td><td>${m2(m.sar)}</td><td class="x"></td><td class="x"></td></tr>
+    <tr class="tot"><td>Total</td><td></td><td>${m2(m.pdc||0)}</td><td>${m2(m.aji)}</td><td></td><td>${m2(m.sar)}</td><td class="x"></td><td class="x"></td></tr>
     ${rep.cum?`<tr class="cum"><td colspan="2">Cumulative${rep.month?' to end of '+esc(rep.month):''}</td><td>${m2(rep.cum.pdc)}</td><td>${m2(rep.cum.aji)}</td><td>${(rep.cum.pct*100).toFixed(1)}%</td><td>${m2(rep.cum.sar)}</td><td class="x"></td><td class="x"></td></tr>`:''}</tbody></table>`;
 }
 async function vReport(){
@@ -4143,8 +4144,8 @@ function reportXlsx(rep,title){
     s.rows.forEach((x,i)=>{ const r=n+1; add([i?null:s.en, x.label?x.label:(isNaN(+x.wo)?x.wo:+x.wo), x.pdc, {f:'C'+r+'*'+rpShare(rep)+'%',v:x.aji}, x.pct, {f:'D'+r+'*E'+r,v:x.sar}, x.contractor||null, x.office||null], i?[10,5,6,6,7,6]:[10,2,3,3,4,3]); });
     const last=n; if(last>first) merges.push('A'+first+':A'+last);
     add(['Total',null,{f:'SUM(C'+first+':C'+last+')',v:s.tot.pdc},{f:'SUM(D'+first+':D'+last+')',v:s.tot.aji},null,{f:'SUM(F'+first+':F'+last+')',v:s.tot.sar}],[8,8,9,9,9,9]); tots.push(n); });
-  const m=rep.maint, r=n+1; add(['Maintenance & Emergency','العدد '+m.n,null,m.aji,m.pct,{f:'D'+r+'*E'+r,v:m.sar}],[11,5,6,6,7,6],35.25);
-  add(['Total',null,0,{f:'SUM(D'+r+':D'+r+')',v:m.aji},null,{f:'SUM(F'+r+':F'+r+')',v:m.sar}],[8,8,9,9,9,9]);
+  const m=rep.maint, r=n+1; add(['Maintenance & Emergency','العدد '+m.n,m.pdc||0,m.aji,m.pct,{f:'D'+r+'*E'+r,v:m.sar}],[11,5,6,6,7,6],35.25);
+  add(['Total',null,{f:'SUM(C'+r+':C'+r+')',v:m.pdc||0},{f:'SUM(D'+r+':D'+r+')',v:m.aji},null,{f:'SUM(F'+r+':F'+r+')',v:m.sar}],[8,8,9,9,9,9]);
   if(rep.cum){ const tr=tots.concat([n]), q=n+1, S2=c=>tr.map(x=>c+x).join('+'); add(['Cumulative'+(rep.month?' to end of '+rep.month:''),null,{f:S2('C'),v:rep.cum.pdc},{f:S2('D'),v:rep.cum.aji},{f:'IF(D'+q+'=0,0,F'+q+'\/D'+q+')',v:rep.cum.pct},{f:S2('F'),v:rep.cum.sar}],[1,1,12,12,13,12],24); merges.push('A'+q+':B'+q); }
   const xf=(font,fill,num)=>`<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`;
   const solid=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`, side=k=>`<${k} style="thin"><color auto="1"/></${k}>`;
@@ -4473,7 +4474,7 @@ function xuModel(D,opt){
   if(D.forms){ const cnt={}; D.forms.forEach(x=>{ const o=x.wo?byRef(x.wo):null; x._k=o?o.key:String(x.wo||''); const g=(FK[x.kind]||{}).g; if(g){ const c=cnt[x._k]||(cnt[x._k]={vio:0,mom:0}); c[g]++; } });
     SH['المخالفات والمحاضر']={name:'المخالفات والمحاضر',rows:D.forms,L:{kind:'B'},count:(key,k)=>(cnt[key]||{})[k]||0}; }
 
-  if(D.maint){ const mk=uq(['id'].concat(colsOf('maint',['id','date','d9','d1','office','contractor','station','work_type','work_desc','engineer','status'].concat(MCHK,['inv_aji','inv_con','notes'])).filter(k=>Object.keys(ML).concat(['month','updated_at','updated_by']).includes(k)&&k!=='id'),Object.keys(ML).concat(['month','updated_at','updated_by']))); const ci=mk.indexOf('inv_aji'); if(ci>=0) D.maintCol=xuQ('الصيانة والطوارئ')+'!$'+xuCol(ci)+'$3:$'+xuCol(ci)+'$1048576'; }
+  if(D.maint){ const mk=uq(['id'].concat(colsOf('maint',['id','date','d9','d1','office','contractor','station','work_type','work_desc','engineer','status'].concat(MCHK,['inv_aji','inv_con','notes'])).filter(k=>Object.keys(ML).concat(['month','updated_at','updated_by']).includes(k)&&k!=='id'),Object.keys(ML).concat(['month','updated_at','updated_by']))); const ci=mk.indexOf('inv_aji'); if(ci>=0) D.maintCol=xuQ('الصيانة والطوارئ')+'!$'+xuCol(ci)+'$3:$'+xuCol(ci)+'$1048576'; const cc=mk.indexOf('inv_con'); if(cc>=0) D.maintConCol=xuQ('الصيانة والطوارئ')+'!$'+xuCol(cc)+'$3:$'+xuCol(cc)+'$1048576'; }
   if(D.permits){ const sec='التصاريح', keys=['id','req_no','wo','kind','contractor','assign_date','wo_type','status','permit_no','start_date','end_date','stage','cert','notes','file_url','updated_at','updated_by'], L={}; keys.forEach((k,i)=>L[k]=xuCol(i));
     const rows=D.permits.map(x=>keys.map(k=>k==='file_url'?(x.file_url?link(x.file_url,'فتح التصريح'):{v:'',st:sty('own',sec)}):own(k,sec,x[k]))), cnt={}; D.permits.forEach(x=>{ const w=String(x.wo==null?'':x.wo).trim(); if(w) cnt[w]=(cnt[w]||0)+1; });
     SH[sec]={name:sec,L,rows:D.permits,count:wo=>cnt[String(wo==null?'':wo).trim()]||0};
@@ -4502,12 +4503,12 @@ function xuModel(D,opt){
       const last=R2; if(last>first) merges.push('A'+first+':A'+last);
       const tp=r2(csum+big.reduce((a,o)=>a+xuNum(o.cost),0)), ta=r2(tp*share/100), ts=r2(csum*share/100*cavg+big.reduce((a,o)=>a+r2(xuNum(o.cost)*share/100*((bigManual(o)?(+o.progress||0):pctOf(o))/100)),0));
       put2(R2,0,{v:'Total',st:T2.tot}); put2(R2,1,{st:T2.tot}); put2(R2,2,{f:'SUM(C'+first+':C'+last+')',v:tp,st:T2.totm}); put2(R2,3,{f:'SUM(D'+first+':D'+last+')',v:ta,st:T2.totm}); put2(R2,4,{st:T2.tot}); put2(R2,5,{f:'SUM(F'+first+':F'+last+')',v:ts,st:T2.totm}); sTot.push(R2+1); R2++; });
-    const MS=D.maint||[], msum=r2(MS.reduce((a,x)=>a+(xuNum(x.inv_aji)||0),0)), mrow=R2+1, mcol=SH['الصيانة والطوارئ']?null:null;
-    put2(R2,0,{v:'Maintenance & Emergency',st:T2.site}); put2(R2,1,{v:'العدد '+MS.filter(x=>xuNum(x.inv_aji)>0).length,st:T2.tdc}); put2(R2,2,{st:T2.m});
+    const MS=D.maint||[], msum=r2(MS.reduce((a,x)=>a+(xuNum(x.inv_aji)||0),0)), mrow=R2+1, mpp=+(((D.rp||{}).maint||{}).pdc_pct)||12, mpdc=r2(MS.reduce((a,x)=>a+(xuNum(x.inv_con)>0?xuNum(x.inv_con):0),0)*mpp/100);
+    put2(R2,0,{v:'Maintenance & Emergency',st:T2.site}); put2(R2,1,{v:'العدد '+MS.filter(x=>xuNum(x.inv_aji)>0).length,st:T2.tdc}); put2(R2,2,D.maintConCol?{f:'SUMIF('+D.maintConCol+',">0")*'+mpp+'/100',v:mpdc,st:T2.m}:{v:mpdc,st:T2.m});
     put2(R2,3,D.maintCol?{f:'SUM('+D.maintCol+')',v:msum,st:T2.m}:{v:msum,st:T2.m}); put2(R2,4,{f:'$H$1/100',v:mpct/100,st:T2.p}); put2(R2,5,{f:'D'+mrow+'*E'+mrow,v:r2(msum*mpct/100),st:T2.m}); R2++;
-    put2(R2,0,{v:'Total',st:T2.tot}); put2(R2,1,{st:T2.tot}); put2(R2,2,{v:0,st:T2.totm}); put2(R2,3,{f:'D'+mrow,v:msum,st:T2.totm}); put2(R2,4,{st:T2.tot}); put2(R2,5,{f:'F'+mrow,v:r2(msum*mpct/100),st:T2.totm}); const mt=R2+1; R2++;
-    const cr=R2+1, sumOf=c=>sTot.map(r=>c+r).join('+'); const cp=r2(sTot.reduce((a,r)=>a+(G2[r-1][2].v||0),0)), ca=r2(sTot.reduce((a,r)=>a+(G2[r-1][3].v||0),0)+msum), cs=r2(sTot.reduce((a,r)=>a+(G2[r-1][5].v||0),0)+r2(msum*mpct/100));
-    put2(R2,0,{v:'Cumulative to '+today,st:T2.cum}); put2(R2,1,{st:T2.cum}); put2(R2,2,{f:sTot.length?sumOf('C'):'0',v:cp,st:T2.cumm}); put2(R2,3,{f:(sTot.length?sumOf('D')+'+':'')+'D'+mt,v:ca,st:T2.cumm}); put2(R2,4,{f:'IFERROR(F'+cr+'/D'+cr+',0)',v:ca?Math.round(cs/ca*10000)/10000:0,st:T2.cump}); put2(R2,5,{f:(sTot.length?sumOf('F')+'+':'')+'F'+mt,v:cs,st:T2.cumm}); R2++;
+    put2(R2,0,{v:'Total',st:T2.tot}); put2(R2,1,{st:T2.tot}); put2(R2,2,{f:'C'+mrow,v:mpdc,st:T2.totm}); put2(R2,3,{f:'D'+mrow,v:msum,st:T2.totm}); put2(R2,4,{st:T2.tot}); put2(R2,5,{f:'F'+mrow,v:r2(msum*mpct/100),st:T2.totm}); const mt=R2+1; R2++;
+    const cr=R2+1, sumOf=c=>sTot.map(r=>c+r).join('+'); const cp=r2(sTot.reduce((a,r)=>a+(G2[r-1][2].v||0),0)+mpdc), ca=r2(sTot.reduce((a,r)=>a+(G2[r-1][3].v||0),0)+msum), cs=r2(sTot.reduce((a,r)=>a+(G2[r-1][5].v||0),0)+r2(msum*mpct/100));
+    put2(R2,0,{v:'Cumulative to '+today,st:T2.cum}); put2(R2,1,{st:T2.cum}); put2(R2,2,{f:(sTot.length?sumOf('C')+'+':'')+'C'+mt,v:cp,st:T2.cumm}); put2(R2,3,{f:(sTot.length?sumOf('D')+'+':'')+'D'+mt,v:ca,st:T2.cumm}); put2(R2,4,{f:'IFERROR(F'+cr+'/D'+cr+',0)',v:ca?Math.round(cs/ca*10000)/10000:0,st:T2.cump}); put2(R2,5,{f:(sTot.length?sumOf('F')+'+':'')+'F'+mt,v:cs,st:T2.cumm}); R2++;
     for(let i=0;i<G2.length;i++) if(!G2[i]) G2[i]=[];
     sheets.push({name:'التقرير الشهري',color:clr('التقرير الشهري')[0],rows:G2,widths:[26,30,22,22,14,20,22,12,16],freeze:[0,2],hts:{1:30},merges,print:1,rp:1}); }
   const JS=(S.B.journey||[]).filter(x=>x.name), OFFN=LISTS.office.slice(), JOF=OFFN.map((x,n)=>'o'+(n+1)), JN=JS.length, JQ=xuQ('رحلة أمر العمل'), JR=c=>JQ+'!$'+c+'$3:$'+c+'$'+(JN+2), JO1=xuCol(8), JO2=xuCol(7+Math.max(OFFN.length,1));
