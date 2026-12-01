@@ -1,5 +1,5 @@
 // AJI field app: keeps the app itself on the phone so it opens without a network
-const V = 'aji-field-v163', LIB = 'aji-lib-1';
+const V = 'aji-field-v164', LIB = 'aji-lib-1';
 const FILES = ['./', './app.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png', './apple-touch-icon.png'];
 // المالك 30-11: سفاري (الآيفون) يرفض فتح صفحة سلّمها هذا الملف إن كانت وصلته عبر تحويل عنوان
 // («Response served by service worker has redirections»)، والاستضافة تحوّل index.html و app.html إلى عنوان بلا امتداد.
