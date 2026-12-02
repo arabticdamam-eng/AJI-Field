@@ -823,7 +823,7 @@ const XF = {
   ct:{label:'مستهدفات الإقفال', fn:o=>!!(S.ctSet&&S.ctSet.has(o.key))},
   mu:{label:'عدادات (أقل من 50,000)', fn:o=>isMU(o)},
   stdir:{label:'مرحلة تحتاج تعديل ▲▼', fn:o=>!!stDir(o)},
-  p155any:{label:'بلغت 155 فما بعده (أيّ مصدر)', fn:o=>p155by(o,'any')}, p155con:{label:'بلغت 155 فما بعده (المقاول)', fn:o=>p155by(o,'con')}, p155cons:{label:'بلغت 155 فما بعده (الاستشاري)', fn:o=>p155by(o,'cons')}, p155st:{label:'بلغت 155 فما بعده (الإفادة / المرحلة)', fn:o=>p155by(o,'st')},
+  p155any:{label:'بلغت الحدّ المختار فما بعده (أيّ مصدر)', fn:o=>pThrBy(o,'any')}, p155con:{label:'بلغت الحدّ المختار فما بعده (المقاول)', fn:o=>pThrBy(o,'con')}, p155cons:{label:'بلغت الحدّ المختار فما بعده (الاستشاري)', fn:o=>pThrBy(o,'cons')}, p155st:{label:'بلغت الحدّ المختار فما بعده (الإفادة / المرحلة)', fn:o=>pThrBy(o,'st')},
   dup:{label:'أوامر مكررة', fn:o=>isDup(o)},
   open:{label:'الأوامر المفتوحة', fn:o=>o.open},
   exec:{label:'لم تصل 211', fn:o=>o.exec},
@@ -864,9 +864,26 @@ const stuckOut=o=>{ const p=J155(); if(!o||!p) return false; if(String(o.last_ac
 const isStalled=o=>!!o.munib_status&&!stuckOut(o);
 // المالك 02-12: «بلغت الإجراء 155 فما بعده» بمصدر يُختار — آخر إجراء للمقاول، أو للاستشاري، أو «الإفادة / المرحلة»، أو أيّها. بترتيب جدول الرحلة لا برقم الكود، والملغاة خارج العدّ.
 const P155={any:'أيٌّ من الثلاثة',con:'آخر إجراء للمقاول',cons:'آخر إجراء للاستشاري',st:'الإفادة / المرحلة'};
-const p155by=(o,src)=>{ try{ const p=J155(); if(!o||!p||isCancelled(o)) return false; const at=x=>!!(x&&x.kind!=='سلة'&&x.i>=p.i), cd=v=>(String(v==null?'':v).match(/\d{2,4}/)||[''])[0];
-    if(src==='con') return at(jByCode(cd(o.last_action_con),o)); if(src==='cons') return at(jByCode(cd(o.last_action),o)); if(src==='st') return at(jByStage(o.stage));
-    return p155by(o,'con')||p155by(o,'cons')||p155by(o,'st'); }catch(e){ return false; } };
+// المالك 02-12 (ب): موضع الأمر في ترتيب الرحلة بكل مصدر، مع قاعدتين لسدّ فراغ أولاب (الأمر يختفي من أولاب عند بلوغه 300 فيأتي إجراؤه فارغاً):
+//  ١) «الإفادة / المرحلة» مكتوب فيها الإجراء 300 وإجراء المقاول فارغ ← 300 عند المقاول والاستشاري.
+//  ٢) إجراء المقاول فارغ، وإجراء الاستشاري والإفادة/المرحلة عند «تم التنفيذ» أو بعدها، ومرّ أكثر من 15 يوماً تقويمياً على الإسناد ← 300 عند المقاول.
+// تُطبَّق في قسم «تقدّم الأوامر في الرحلة» والتصدير والمقارنة فقط — لا تمس المتعثرات ولا ملف الجودة.
+const jpPos=o=>{ const J=S.B.journey||[], sig=(o.stage||'')+'|'+(o.last_action||'')+'|'+(o.last_action_con||'')+'|'+(o.assign_date||'')+'|'+J.length+'|'+S.B.today; if(o._jpk===sig) return o._jp;
+  const cd=v=>(String(v==null?'':v).match(/\d{2,4}/)||[''])[0], ix=x=>x&&x.kind!=='سلة'&&x.i!=null?x.i:-1, r={con:-1,cons:-1,st:-1,con0:-1,cons0:-1,est:''};
+  try{ const cc=cd(o.last_action_con), a=jByCode(cd(o.last_action),o), s=jByStage(o.stage); r.con0=r.con=ix(jByCode(cc,o)); r.cons0=r.cons=ix(a); r.st=ix(s);
+    if(!String(o.last_action_con==null?'':o.last_action_con).trim()){ const c3=J.filter(x=>x.kind==='إجراء'&&String(x.code)==='300'), p3=c3.length?c3[c3.length-1].i:J.reduce((m,x)=>x.kind!=='سلة'&&x.i>m?x.i:m,-1),
+        ex=J.find(x=>x.kind!=='سلة'&&x.name==='تم التنفيذ')||J.find(x=>x.kind==='إجراء'&&String(x.code)==='203');
+      if(s&&s.kind==='إجراء'&&String(s.code)==='300'){ r.con=p3; if(r.cons<p3) r.cons=p3; r.est='300'; }
+      else if(ex&&r.cons>=ex.i&&r.st>=ex.i&&o.assign_date&&days(S.B.today,o.assign_date)>15){ r.con=p3; r.est='15'; } } }catch(e){}
+  o._jpk=sig; o._jp=r; return r; };
+const jpAt=(o,src)=>{ const r=jpPos(o); return src==='con'?r.con:src==='cons'?r.cons:src==='st'?r.st:Math.max(r.con,r.cons,r.st); };
+const jpReach=(o,src,i)=>!!o&&i!=null&&i>=0&&!isCancelled(o)&&jpAt(o,src)>=i;
+const jpRaw=(o,src)=>{ const r=jpPos(o); return src==='con'?r.con0:src==='cons'?r.cons0:src==='st'?r.st:Math.max(r.con0,r.cons0,r.st); };
+// الحدّ المختار في الداشبورد (الافتراضي 155)، يُحفظ بمفتاحه على الجهاز
+const jpKey=x=>x.kind==='إجراء'&&x.code?'c'+x.code+(/بعد التنفيذ/.test(x.name)?'b':''):'n'+x.name;
+const jpThr=()=>{ const J=(S.B.journey||[]).filter(x=>x.kind!=='سلة'); let k=''; try{ k=localStorage.getItem('wo_dthr')||''; }catch(e){} return (k&&J.find(x=>jpKey(x)===k))||J155()||null; };
+const p155by=(o,src)=>{ try{ const p=J155(); return !!p&&jpReach(o,src,p.i); }catch(e){ return false; } };
+const pThrBy=(o,src)=>{ try{ const p=jpThr(); return !!p&&jpReach(o,src,p.i); }catch(e){ return false; } };
 const p155sum=L=>({n:L.length,pdc:Math.round(L.reduce((s,o)=>s+(+pdcVal(o)||0),0)*100)/100,aji:Math.round(L.reduce((s,o)=>s+(+ajiVal(o)||0),0)*100)/100});
 // «الإفادة / المرحلة» against OLAP (the owner, 29/10): the more advanced of the consultant's and the contractor's last action (journey order);
 // ▲ the stage is behind it, ▼ the stage is ahead of it. A click (after a question) writes that step as the stage.
@@ -2528,9 +2545,9 @@ function vDash(){
   $('#main').innerHTML=`<div class="bar">${S.B.user.offices.length>1?sel('doff','كل المكاتب',uniq('office')):''}${sel('dcon','كل المقاولين',uniq('contractor'))}<span class="sp"></span><span class="muted">اضغط على أي رقم أو عمود أو شريحة لفتح الأوامر · اليوم ${S.B.today}</span><button id="xall">تصدير إكسل موحّد</button></div>
    <div class="kpis"><div class="kpi go" data-go="all">إجمالي الأوامر<b>${list.length}</b></div><div class="kpi go" data-go="open">مفتوحة<b>${open.length}</b></div><div class="kpi go" data-go="late30">متأخرة +30 يوماً (قبل 211)<b class="late">${late30}</b></div>
    ${(()=>{ const n=list.filter(isDup).length; return n?`<div class="kpi go" data-go="dup" title="نفس الرقم بنفس النوع أكثر من مرة">أوامر مكررة<b class="late">${n}</b></div>`:''; })()}${(()=>{ const mu=list.filter(isMU); if(!mu.length) return ''; const v=mu.reduce((s,o)=>s+(+o.cost||0),0);
-     return `<div class="kpi go" data-go="mu" title="الأوامر التي يعدّها التقرير الشهري في صف Metering Unit: تكلفتها أكبر من صفر وأقل من 50,000، وغير ملغاة">عدادات (أقل من 50,000)<b>${mu.length}</b>${canCost()?`<small class="muted">${gFmt(v)} ريال</small>`:''}</div>`; })()}<div class="kpi go" data-go="stdir" title="الإفادة / المرحلة تختلف عن الإجراء الأكثر تقدماً في أولاب">مرحلة تحتاج تعديل ▲▼<b>${list.filter(o=>stDir(o)).length}</b></div><div class="kpi go" data-go="stalled" title="دون ما وصل الإجراء 155 أو ما بعده">متعثرات PDC<b>${list.filter(isStalled).length}</b></div><div class="kpi go" data-go="qfmiss">منفّذة بلا ملف جودة<b class="late">${list.filter(qfMissing).length}</b></div><div class="kpi go" data-go="qfwait">بانتظار مراجعة الجودة<b>${list.filter(o=>o.qf_status==='بانتظار الجودة').length}</b></div><div class="kpi go" data-go="confirmed">مؤكد بلا مستخلص<b>${list.filter(o=>/مؤكد/.test(o.oracle)).length}</b></div>${(()=>{ if(!J155()) return ''; let src='any'; try{ src=localStorage.getItem('wo_d155')||'any'; }catch(e){} if(!P155[src]) src='any'; const m=p155sum(list.filter(o=>p155by(o,src)));
-     return `<div class="kpi" title="أوامر بلغت الإجراء 155 أو ما بعده في ترتيب رحلة أمر العمل، حسب المصدر المختار. الملغاة خارج العدّ. القيمة = تكلفة الأمر (PDC) ونصيب أرابتك منها.">بلغت الإجراء 155 فما بعده<select id="d155" style="display:block;margin:4px 0;max-width:100%">${Object.keys(P155).map(k=>`<option value="${k}" ${k===src?'selected':''}>${P155[k]}</option>`).join('')}</select><b class="go" data-go="p155${src}" style="cursor:pointer">${m.n}</b>${canMoney()?`<small class="muted" style="display:block">PDC: ${gFmt(m.pdc)}</small><small class="muted" style="display:block">أرابتك: ${gFmt(m.aji)}</small>`:''}</div>`; })()}</div>
+     return `<div class="kpi go" data-go="mu" title="الأوامر التي يعدّها التقرير الشهري في صف Metering Unit: تكلفتها أكبر من صفر وأقل من 50,000، وغير ملغاة">عدادات (أقل من 50,000)<b>${mu.length}</b>${canCost()?`<small class="muted">${gFmt(v)} ريال</small>`:''}</div>`; })()}<div class="kpi go" data-go="stdir" title="الإفادة / المرحلة تختلف عن الإجراء الأكثر تقدماً في أولاب">مرحلة تحتاج تعديل ▲▼<b>${list.filter(o=>stDir(o)).length}</b></div><div class="kpi go" data-go="stalled" title="دون ما وصل الإجراء 155 أو ما بعده">متعثرات PDC<b>${list.filter(isStalled).length}</b></div><div class="kpi go" data-go="qfmiss">منفّذة بلا ملف جودة<b class="late">${list.filter(qfMissing).length}</b></div><div class="kpi go" data-go="qfwait">بانتظار مراجعة الجودة<b>${list.filter(o=>o.qf_status==='بانتظار الجودة').length}</b></div><div class="kpi go" data-go="confirmed">مؤكد بلا مستخلص<b>${list.filter(o=>/مؤكد/.test(o.oracle)).length}</b></div></div>
    ${canMoney()?'<div id="dmoney" class="kpis" style="margin-top:8px"><div class="kpi muted">جارٍ حساب القيم المالية من التقرير الشهري…</div></div>':''}
+   ${J155()?'<div class="card" id="jpsec" style="margin-top:10px"></div>':''}
    ${pjSup()&&pjList().length>1?`<div class="card" style="margin-top:10px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b>مقارنة المشاريع</b><span class="sp"></span><button id="pjcb">${S.pjCmp?'تحديث':'عرض المقارنة'}</button></div><div id="pjcmp" class="muted">أرقام كل مشروع جنباً إلى جنب مع الإجمالي.</div></div>`:''}
    <div class="grid">
     <div class="card"><h3>الأوامر حسب المرحلة</h3><div class="ch" style="height:320px"><canvas id="g1"></canvas></div></div>
@@ -2543,12 +2560,28 @@ function vDash(){
     <div class="card" style="grid-column:1/-1"><h3>ملفات الجودة حسب المهندس <span class="muted" style="font-size:12px">(التأخير يُحسب من تاريخ وصول الأمر لمرحلة «تم التنفيذ»)</span></h3>${qfEngTable(list)}</div><div class="card"><h3>عند من تقف الأوامر الآن</h3>${Object.keys(own).length?`<div class="tw" style="max-height:260px"><table><thead><tr><th>المسؤول</th><th>أوامر مفتوحة</th><th>متوسط الأيام عنده</th></tr></thead><tbody>${Object.entries(own).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<tr class="go" data-own="${esc(k)}"><td>${esc(k)}</td><td>${x.n}</td><td>${Math.round(x.d/x.n)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">يمتلئ بعد بدء تسجيل المسؤول لكل مرحلة.</div>'}</div>
    </div>`;
   ['doff','dcon'].forEach(k=>{ if($('#'+k)) $('#'+k).onchange=e=>{f[k]=e.target.value; vDash();}; }); if($('#xall')) $('#xall').onclick=()=>exportUnified();
-  if($('#d155')) $('#d155').onchange=e=>{ try{ localStorage.setItem('wo_d155',e.target.value); }catch(x){} vDash(); };
+  // قسم «تقدّم الأوامر في الرحلة»: مخطط بكل إجراءات الرحلة (كل عمود = ما بلغه أو تجاوزه)، الضغط على عمود يجعله الحدّ، وثلاث أيقونات كبيرة للعدد والقيمتين
+  const jpDraw=()=>{ const box=$('#jpsec'); if(!box) return; let src='any'; try{ src=localStorage.getItem('wo_d155')||'any'; }catch(e){} if(!P155[src]) src='any';
+    const J=(S.B.journey||[]).filter(x=>x.kind!=='سلة'), thr=jpThr(), L=list.filter(o=>jpReach(o,src,thr.i)), m=p155sum(L), est=L.filter(o=>jpRaw(o,src)<thr.i).length;
+    const cnts=J.map(x=>list.filter(o=>jpReach(o,src,x.i)).length), big='font-size:34px;font-weight:700;line-height:1.2;display:block', tile='flex:1;min-width:190px;border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card)';
+    box.innerHTML=`<div class="bar" style="margin:0 0 10px"><b style="font-size:17px">تقدّم الأوامر في الرحلة</b><span class="sp"></span><label class="muted" style="display:flex;gap:6px;align-items:center">المصدر <select id="d155" style="font-size:15px">${Object.keys(P155).map(k=>`<option value="${k}" ${k===src?'selected':''}>${P155[k]}</option>`).join('')}</select></label>${jpKey(thr)!==jpKey(J155())?'<button id="jp155">العودة إلى 155</button>':''}</div>
+     <div style="font-size:16px;margin-bottom:10px">الحدّ المختار: <b style="color:var(--acc)">${esc(jLbl(thr))}</b> <span class="muted">— تُحسب الأوامر التي بلغته أو تجاوزته. اضغط أي عمود في المخطط لتغيير الحدّ.</span></div>
+     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div class="go" data-go="p155${src}" style="${tile};cursor:pointer" title="اضغط لفتح قائمة هذه الأوامر"><span style="font-size:15px">عدد الأوامر</span><b style="${big}">${m.n}</b><small class="muted" style="font-size:13px">من ${list.length} أمراً${est?` · منها ${est} بالقاعدتين التقديريتين`:''}</small></div>
+      ${canMoney()?`<div style="${tile}"><span style="font-size:15px">قيمة PDC</span><b style="${big}">${gFmt(m.pdc)}</b><small class="muted" style="font-size:13px">مجموع تكلفة هذه الأوامر</small></div><div style="${tile}"><span style="font-size:15px">قيمة أرابتك</span><b style="${big}">${gFmt(m.aji)}</b><small class="muted" style="font-size:13px">نصيب أرابتك من تكلفتها</small></div>`:''}
+     </div><div class="ch" style="height:${Math.max(320,J.length*30+60)}px"><canvas id="gjp"></canvas></div>
+     <div class="muted" style="font-size:12.5px;margin-top:6px">الترتيب بجدول رحلة أمر العمل لا برقم الكود، والملغاة خارج العدّ. الأمر الفارغ إجراؤه عند المقاول يُعدّ بلغ 300: إن كُتب 300 في «الإفادة / المرحلة» (للمقاول والاستشاري)، أو إن كان الاستشاري والمرحلة عند «تم التنفيذ» فما بعدها ومرّ أكثر من 15 يوماً على الإسناد (للمقاول).</div>`;
+    const old=charts.findIndex(c=>c&&c.canvas&&c.canvas.id==='gjp'); if(old>=0){ try{ charts[old].destroy(); }catch(e){} charts.splice(old,1); }
+    charts.push(new Chart($('#gjp'),{type:'bar',data:{labels:J.map(x=>jLbl(x)),datasets:[{data:cnts,backgroundColor:J.map(x=>x.i===thr.i?'#D85A30':x.i>thr.i?'#378ADD':'#B4B2A9'),borderRadius:4}]},
+      options:{indexAxis:'y',maintainAspectRatio:false,onHover:(e,a)=>{ e.native.target.style.cursor=a.length?'pointer':'default'; },onClick:(e,a,ch)=>{ const p=ch.getElementsAtEventForMode(e,'y',{intersect:false},false)[0]; if(!p) return; try{ localStorage.setItem('wo_dthr',jpKey(J[p.index])); }catch(x){} jpDraw(); },
+       plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'بلغته أو تجاوزته: '+c.raw+' أمراً'}}},scales:{y:{ticks:{font:{size:13},autoSkip:false}},x:{ticks:{font:{size:13},precision:0}}}}}));
+    $('#d155').onchange=e=>{ try{ localStorage.setItem('wo_d155',e.target.value); }catch(x){} jpDraw(); }; if($('#jp155')) $('#jp155').onclick=()=>{ try{ localStorage.removeItem('wo_dthr'); }catch(x){} jpDraw(); };
+    box.querySelector('[data-go]').onclick=()=>{ const g='p155'+src; XF[g].label='بلغت «'+jLbl(thr)+'» فما بعده ('+P155[src]+')'; go('orders',{},g); }; };
   if($('#dmoney')) dashMoney(f);
   if($('#pjcb')){ $('#pjcb').onclick=()=>{ S.pjD={}; S.pjCmp=1; pjCompare(); }; if(S.pjCmp) pjCompare(); }
   const baseCf=()=>{ const c={}; if(f.doff) c.office=[f.doff]; if(f.dcon) c.contractor=[f.dcon]; return c; };
   const go=(view,cf,xk)=>{ if(!tabOn(view)) return toast(TAB_NO); S.cf=Object.assign(baseCf(),cf||{}); S.xf=xk?{key:xk,label:XF[xk].label}:null; S.f.q=''; S.sort=null; S.view=view; shell(); window.scrollTo(0,0); };
-  document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ const g=el.dataset.go; g==='all'?go('orders'):g==='stalled'?go('stalled'):go('orders',{},g); });
+  document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ const g=el.dataset.go; g==='all'?go('orders'):g==='stalled'?go('stalled'):go('orders',{},g); }); jpDraw();
   document.querySelectorAll('[data-own]').forEach(el=>el.onclick=()=>go('orders',{cur_owner:[el.dataset.own]},'open'));
   document.querySelectorAll('[data-eng]').forEach(el=>el.onclick=()=>{ if(!tabOn('orders')) return toast(TAB_NO); S.cf={}; const e=el.dataset.eng; S.xf={key:'qfmiss',label:XF.qfmiss.label}; S.f.q=''; S.sort=['since',-1]; S.view='orders'; if(e!=='(غير محدد)') S.cf.site_engineer=[e]; if(f.doff) S.cf.office=[f.doff]; shell(); });
   const AGEK={'لم ينتهِ موعده':'a0','1–7 أيام':'a1','8–30 يوماً':'a2','+30 يوماً':'late30'};
