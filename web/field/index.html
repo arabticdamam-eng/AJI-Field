@@ -17,7 +17,6 @@ button,input,select,textarea{font:inherit}button{border:1px solid var(--line);ba
 button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}button:disabled{opacity:.5}
 input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;width:100%}
 .top{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;align-items:center}
-.m48b{background:#FDECEC;border-bottom:1px solid #E7A1A1;color:#7A1C1C;padding:8px 12px;font-size:14px}.m48b.w{background:#FFF6E0;border-color:#E9C46A;color:#6B4A00}.m48b a{display:inline-block;margin:3px 0 0 10px;font-weight:700;text-decoration:underline;cursor:pointer}.ntb{position:relative}.ntb i{position:absolute;top:-4px;left:-4px;background:#D93025;color:#fff;border-radius:9px;padding:0 5px;font-size:11px;font-style:normal}
 .top b{font-size:16px}.top .sp{flex:1}.top .webb{color:#14263F;background:#FFD400;border-radius:10px;padding:6px 10px;text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}.top button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25);padding:6px 10px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:#bbb}.dot.on{background:#7ed321}.dot.off{background:#ff6b6b}
 .wrap{padding:12px;max-width:760px;margin:0 auto}
@@ -92,7 +91,7 @@ async function enqueue(op) { op.at = now(); const old = S.Q.find(x => SAME(x, op
 // الخادم الجديد بجانب القاعدة (Supabase Edge «aji») على الموقع الجديد فقط: كل الطلبات إليه أولاً عدا رفع الملفات.
 // ردّه {google} ← خادم Google كما كان (لم يُكتب شيء). الحفظ يحمل رقماً ثابتاً لكل عمل في قائمة الإرسال، فإعادته بعد انقطاع لا تكرره.
 const EDGE_URL = 'https://cnauqprdllsboiayfrgn.supabase.co/functions/v1/aji?forceFunctionRegion=eu-central-1';
-const EDGE_RD = /^(notesList|fieldCInvFiles|dutyZones|mapData|fieldPull|fieldFull|fieldProjects|fieldMyMaint|myProfile|qdMeta|qdGet|qdHtml|sfList|qdMyMaint|formsMeta|listForms|getForm|stampInfo|formSig|boqItems|boqGet|orderFiles)$/;
+const EDGE_RD = /^(fieldCInvFiles|dutyZones|mapData|fieldPull|fieldFull|fieldProjects|fieldMyMaint|myProfile|qdMeta|qdGet|qdHtml|sfList|qdMyMaint|formsMeta|listForms|getForm|stampInfo|formSig|boqItems|boqGet|orderFiles)$/;
 const EDGE_NO = /^(qfArchive)$/;   // المالك 28-11: «إرسال للجودة» على الخادم الجديد؛ حفظ النسخة المعتمدة PDF وحده على Google   // الرفع أيضاً على الخادم الجديد (بند 2، 06-11)
 let RID = null; const BIG_ARG = 1400000, EDGE_UP = /^(sfUpload|qdUpload|uploadAttachment|uploadFormPhoto|uploadFormScan|fieldCInvPhoto|fieldMaintPhoto|uploadLicense)$/;
 async function edgeTry(fn, args) {
@@ -360,39 +359,7 @@ addEventListener('popstate', e => { menu(false); S.r = e.state || { v: 'home' };
 const FO = () => !!((S.B && S.B.fo) || (S.B && S.B.user && S.B.user.fo) || (S.user && S.user.fo));
 function topBar(title, back) { const on = navigator.onLine, n = S.Q.length;
   return `<div class="top"><button id="mb" class="mb" title="القائمة" aria-label="القائمة">☰</button>${back ? '<button id="bk">→</button>' : ''}<b>${esc(title)}</b><span class="sp"></span>${S.api && !FO() ? `<a id="web" class="webb" href="./app.html" title="البرنامج الكامل">🖥 البرنامج</a>` : ''}<span class="dot ${on ? 'on' : 'off'}" title="${on ? 'متصل' : 'بدون إنترنت'}"></span>
-    <button id="ntb" class="ntb" title="التنبيهات">🔔${S.B && S.B.nt && S.B.nt.un ? '<i>' + S.B.nt.un + '</i>' : ''}</button><button id="sy">${S.syncing ? '⏳ جارٍ الإرسال' : '⟳'}${n ? ' ' + n : ''}</button></div>${m48Bar()}`; }
-// ---------- مهلة ملف جودة الصيانة (المالك 05-12): شريط لا يُغلق حتى يُرسل ملف الجودة، والتنبيهات، وإشعارات الجوال ----------
-const m48Hrs = x => { const h = Math.abs(x); return h < 1 ? 'أقل من ساعة' : Math.round(h) + ' ساعة'; };
-function m48Bar() { const L = (S.B && S.B.nt && S.B.nt.late) || []; if (!L.length) return ''; const late = L.filter(x => x.over >= 0), soon = L.filter(x => x.over < 0), H = S.B.nt.h || 48;
-  const it = x => `<a data-m48="${esc(x.d9)}">${esc(x.d9)} · ${x.over >= 0 ? 'متأخر ' + m48Hrs(x.over) : 'باقٍ ' + m48Hrs(x.over)}</a>`;
-  return (late.length ? `<div class="m48b">⛔ <b>${late.length} إشعار تجاوز مهلة ${H} ساعة دون إرسال ملف الجودة — أنشئ الملف وأرسله للجودة:</b><br>${late.map(it).join('')}</div>` : '') + (soon.length ? `<div class="m48b w">⏳ <b>تقترب من مهلة ملف الجودة:</b><br>${soon.map(it).join('')}</div>` : ''); }
-function m48Go(d9) { S.tab = 'n'; S.q = String(d9 || ''); go({ v: 'home' }); }
-const PUSH_OK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const IOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent), STANDALONE = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-const u8 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
-async function pushState() { try { if (!PUSH_OK()) return 'no'; if (Notification.permission === 'denied') return 'denied'; const r = await navigator.serviceWorker.getRegistration(); const sub = r && await r.pushManager.getSubscription(); return sub && Notification.permission === 'granted' ? 'on' : 'off'; } catch (e) { return 'no'; } }
-async function pushEnable() {
-  if (!PUSH_OK()) throw new Error(IOS() && !STANDALONE() ? 'على الآيفون: من زر المشاركة اختر «إضافة إلى الشاشة الرئيسية»، ثم افتح التطبيق من أيقونته وفعّل الإشعارات من هنا (iOS 16.4 أو أحدث)' : 'هذا المتصفح لا يدعم إشعارات الجوال');
-  if (!navigator.onLine) throw new Error('تفعيل الإشعارات يحتاج اتصالاً بالإنترنت');
-  const p = await Notification.requestPermission(); if (p !== 'granted') throw new Error('لم يُسمح بالإشعارات — اسمح بها من إعدادات المتصفح لهذا الموقع');
-  const j = await (await fetch(EDGE_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn: 'vapidPub' }) })).json(); if (!j || !j.ok) throw new Error('إشعارات الجوال لم تُفعَّل في الخادم بعد — أبلغ مدير النظام');
-  const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription();
-  if (sub) { const k = sub.options && sub.options.applicationServerKey; if (k && btoa(String.fromCharCode(...new Uint8Array(k))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== j.ok) { await sub.unsubscribe(); sub = null; } }
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(j.ok) });
-  await call('pushSub', sub.toJSON(), navigator.userAgent.slice(0, 120)); }
-async function pushOff() { try { const r = await navigator.serviceWorker.getRegistration(); const sub = r && await r.pushManager.getSubscription(); if (sub) { try { await call('pushUnsub', sub.endpoint); } catch (e) {} await sub.unsubscribe(); } } catch (e) {} }
-function notesView(A) { const N = S.NT;
-  A.innerHTML = topBar('التنبيهات', 1) + `<div class="wrap"><div class="card"><b>إشعارات الجوال</b><div class="muted" id="pst">…</div><div class="row" style="margin-top:8px"><button class="pri" id="pon">🔔 تفعيل الإشعارات على هذا الجوال</button><button id="poff">إيقاف</button></div><div class="err" id="pe"></div></div>
-    ${!N ? `<div class="card muted" id="ntl">${navigator.onLine ? 'جارٍ التحميل…' : 'التنبيهات تحتاج اتصالاً بالإنترنت'}</div>` : `<div class="row" style="align-items:center"><span class="muted">${N.un} غير مقروء</span><span class="sp"></span>${N.un ? '<button id="ntall">تحديد الكل كمقروء</button>' : ''}</div>
-    ${N.list.length ? N.list.map(n => `<div class="card" data-nt="${esc(n.id)}" data-ref="${esc(n.ref || '')}" style="cursor:pointer;${n.read ? 'opacity:.7' : 'border-inline-start:4px solid var(--dan)'}"><b>${esc(n.title)}</b><div>${esc(n.body)}</div><small class="muted">${esc(n.at)}</small></div>`).join('') : '<div class="card muted">لا توجد تنبيهات.</div>'}`}</div>`;
-  wire(); const st = async () => { const v = await pushState(), el = $('#pst'); if (!el) return; el.textContent = { on: 'مفعّلة على هذا الجوال ✓', off: 'غير مفعّلة على هذا الجوال', denied: 'محظورة من إعدادات المتصفح — اسمح بها لهذا الموقع ثم عد هنا', no: IOS() && !STANDALONE() ? 'على الآيفون تعمل بعد «إضافة إلى الشاشة الرئيسية» وفتح التطبيق من أيقونته' : 'هذا المتصفح لا يدعم إشعارات الجوال' }[v]; $('#poff').style.display = v === 'on' ? '' : 'none'; };
-  st(); $('#pon').onclick = async () => { $('#pe').textContent = ''; try { await pushEnable(); toast('فُعّلت الإشعارات على هذا الجوال'); } catch (e) { $('#pe').textContent = e.message; } st(); };
-  $('#poff').onclick = async () => { await pushOff(); toast('أُوقفت الإشعارات على هذا الجوال'); st(); };
-  const load = async () => { try { S.NT = await call('notesList'); if (S.B) S.B.nt = Object.assign(S.B.nt || {}, { un: S.NT.un, late: S.NT.late, h: S.NT.h }); S.rv = null; if (S.r.v === 'notes') render(); } catch (e) { const el = $('#ntl'); if (el) el.textContent = e.message; } };
-  if (!N && navigator.onLine) load();
-  if ($('#ntall')) $('#ntall').onclick = async () => { try { await call('notesRead', 'all'); S.NT = null; await load(); } catch (e) { toast(e.message); } };
-  $$('[data-nt]').forEach(d => d.onclick = () => { call('notesRead', [d.dataset.nt]).catch(() => {}); const n = (S.NT.list || []).find(x => x.id === d.dataset.nt); if (n && !n.read) { n.read = 1; S.NT.un = Math.max(0, S.NT.un - 1); if (S.B.nt) S.B.nt.un = S.NT.un; } const r = d.dataset.ref; if (/^D9:/.test(r)) m48Go(r.slice(3)); else { S.rv = null; render(); } });
-}
+    <button id="sy">${S.syncing ? '⏳ جارٍ الإرسال' : '⟳'}${n ? ' ' + n : ''}</button></div>`; }
 // ---------- side menu (☰ at the top right): my work, then the whole program by section, then the account ----------
 const SICO = { where: '📍', dash: '📊', orders: '📋', quality: '✅', maint: '🛠', permits: '📄', olap: '🔎', forms: '⚠️' };
 function ajiKeep() { try { if (S.api) localStorage.setItem('aji_api', S.api); if (S.dev) localStorage.setItem('aji_dev', S.dev); else localStorage.removeItem('aji_dev'); } catch (e) {} }
@@ -406,7 +373,6 @@ function drawer() { let d = $('#drw'); if (!d) { d = document.createElement('div
     <a data-go="map" class="${on('map')}">🗺 الخريطة</a>
     ${duOn() ? `<a data-go="duty" class="${on('duty')}">🕒 الدوام</a>` : ''}
     <a data-go="queue" class="${on('queue')}">⏳ بانتظار الإرسال<span class="n">${S.Q.length}</span></a>
-    <a data-go="notes" class="${on('notes')}">🔔 التنبيهات وإشعارات الجوال${B.nt && B.nt.un ? '<span class="n">' + B.nt.un + '</span>' : ''}</a>
     ${(S.PJ && S.PJ.sup && S.PJ.list && S.PJ.list.length > 1) ? `<div class="grp">المشروع</div>${S.PJ.list.map(p => `<a data-pj="${esc(p.id)}" class="${String(p.id) === String(S.pid || '') ? 'on' : ''}">🏗 ${esc(p.name)}${String(p.id) === String(S.pid || '') ? '<span class="n">الحالي</span>' : ''}</a>`).join('')}` : ''}
     ${FO() ? '' : `<div class="grp">البرنامج</div><a href="./app.html" id="mapp" style="background:#FFF6CC;font-weight:700">🖥 البرنامج الكامل<span class="n">كل التبويبات</span></a>`}
     <div class="grp">حسابي</div><a data-go="me" class="${on('me')}">👤 ملفي<span class="n">التوقيع والإجازة</span></a><a data-go="pw" class="${on('pw')}">🔑 تغيير كلمة السر</a>
@@ -421,11 +387,10 @@ function drawer() { let d = $('#drw'); if (!d) { d = document.createElement('div
     if (String(pid) === String(S.pid || '')) return; switchProj(pid, a.textContent.replace(/^🏗\s*/, '')); });
   d.querySelectorAll('[data-go]').forEach(a => a.onclick = () => { menu(false); const [v, x] = a.dataset.go.split(':');
     if (v === 'sync') return sync(true); if (v === 'home') { S.tab = x; S.q = ''; return S.r.v === 'home' ? render() : go({ v: 'home' }); }
-    if (v === 'queue') return go({ v: 'queue' }); if (v === 'notes') { S.NT = null; return go({ v: 'notes' }); } if (v === 'me' || v === 'pw' || v === 'map' || v === 'duty') return go({ v }); if (v === 'full') return S.r.v === 'full' ? (S.r = { v: 'full', sec: x }, history.replaceState(S.r, ''), render(), scrollTo(0, 0)) : go({ v: 'full', sec: x }); });
+    if (v === 'queue') return go({ v: 'queue' }); if (v === 'me' || v === 'pw' || v === 'map' || v === 'duty') return go({ v }); if (v === 'full') return S.r.v === 'full' ? (S.r = { v: 'full', sec: x }, history.replaceState(S.r, ''), render(), scrollTo(0, 0)) : go({ v: 'full', sec: x }); });
 }
-async function logoutField() { if (S.Q.length && !confirm('لديك ' + S.Q.length + ' عملاً لم يُرسل وسيُحذف من الجوال. تسجيل الخروج؟')) return; try { if (navigator.onLine) { await pushOff(); await call('fieldLogout', S.dev); } } catch (e) {} for (const op of S.Q) await DB.qdel(op.id); S.Q = []; S.dev = ''; S.B = null; S.F = null; S.ME = null; S.ATT = null; S.noFull = false; DU.cur = null; DU.log = []; DU.z = null; try { await DB.delk('du_cur'); await DB.delk('du_log'); await DB.delk('du_z'); } catch (e) {} duWatch(); ajiKeep(); try { localStorage.removeItem('wo_tok'); } catch (e) {} await DB.delk('dev'); await DB.delk('B'); await DB.delk('F'); await DB.delk('nofull'); render(); }
-function wire() { if ($('#mb')) { drawer(); $('#mb').onclick = () => { drawer(); menu(true); }; } else { const d = $('#drw'); if (d) d.innerHTML = ''; menu(false); } if ($('#web')) $('#web').onclick = e => { if (!navigator.onLine) { e.preventDefault(); toast('البرنامج الكامل يحتاج اتصالاً بالإنترنت أول مرة'); } }; if ($('#bk')) $('#bk').onclick = () => history.back(); if ($('#sy')) $('#sy').onclick = () => sync(true);
-  if ($('#ntb')) $('#ntb').onclick = () => { S.NT = null; go({ v: 'notes' }); }; $$('[data-m48]').forEach(a => a.onclick = () => m48Go(a.dataset.m48)); }
+async function logoutField() { if (S.Q.length && !confirm('لديك ' + S.Q.length + ' عملاً لم يُرسل وسيُحذف من الجوال. تسجيل الخروج؟')) return; try { if (navigator.onLine) await call('fieldLogout', S.dev); } catch (e) {} for (const op of S.Q) await DB.qdel(op.id); S.Q = []; S.dev = ''; S.B = null; S.F = null; S.ME = null; S.ATT = null; S.noFull = false; DU.cur = null; DU.log = []; DU.z = null; try { await DB.delk('du_cur'); await DB.delk('du_log'); await DB.delk('du_z'); } catch (e) {} duWatch(); ajiKeep(); try { localStorage.removeItem('wo_tok'); } catch (e) {} await DB.delk('dev'); await DB.delk('B'); await DB.delk('F'); await DB.delk('nofull'); render(); }
+function wire() { if ($('#mb')) { drawer(); $('#mb').onclick = () => { drawer(); menu(true); }; } else { const d = $('#drw'); if (d) d.innerHTML = ''; menu(false); } if ($('#web')) $('#web').onclick = e => { if (!navigator.onLine) { e.preventDefault(); toast('البرنامج الكامل يحتاج اتصالاً بالإنترنت أول مرة'); } }; if ($('#bk')) $('#bk').onclick = () => history.back(); if ($('#sy')) $('#sy').onclick = () => sync(true); }
 function render() {
   const A = $('#app');
   if (!S.api) return setupView(A);
@@ -433,7 +398,7 @@ function render() {
   // لا يُعاد رسم شاشة تعبئة مفتوحة عند انتهاء مزامنة في الخلفية، فلا يضيع ما يكتبه المهندس (المالك 11-11)
   // أول دخول: تغيير كلمة السر هنا قبل أي شيء (كان يُحوَّل إلى البرنامج الكامل)
   if (S.B.user && S.B.user.must_change && S.r.v !== 'pw') S.r = { v: 'pw', force: 1 };
-  const v = S.r.v, sig = JSON.stringify(S.r); if ((v === 'chk' || v === 'mq' || v === 'pw' || v === 'me' || v === 'map') && S.rv === sig && A.firstChild) return; S.rv = sig; if (v === 'pw') return pwView(A); if (v === 'me') return meView(A); if (v === 'att') return attView(A); if (v === 'full') return fullView(A); if (v === 'rec') return recView(A); if (v === 'review') return reviewView(A); if (v === 'item') return itemView(A); if (v === 'chk') return chkView(A); if (v === 'mq') return mqView(A); if (v === 'form') return formView(A); if (v === 'boq') return boqView(A); if (v === 'queue') return queueView(A); if (v === 'notes') return notesView(A); if (v === 'mt') return mtView(A); if (v === 'map') return mapView(A); if (v === 'duty') return dutyView(A); homeView(A);
+  const v = S.r.v, sig = JSON.stringify(S.r); if ((v === 'chk' || v === 'mq' || v === 'pw' || v === 'me' || v === 'map') && S.rv === sig && A.firstChild) return; S.rv = sig; if (v === 'pw') return pwView(A); if (v === 'me') return meView(A); if (v === 'att') return attView(A); if (v === 'full') return fullView(A); if (v === 'rec') return recView(A); if (v === 'review') return reviewView(A); if (v === 'item') return itemView(A); if (v === 'chk') return chkView(A); if (v === 'mq') return mqView(A); if (v === 'form') return formView(A); if (v === 'boq') return boqView(A); if (v === 'queue') return queueView(A); if (v === 'mt') return mtView(A); if (v === 'map') return mapView(A); if (v === 'duty') return dutyView(A); homeView(A);
 }
 // ---------- حسابي: كلمة السر و«ملفي» (التوقيع والإجازة) — نُقلت من البرنامج الكامل (المالك 11-11) ----------
 function pwView(A) { const force = !!(S.B.user && S.B.user.must_change);
@@ -1582,9 +1547,7 @@ function boqView(A) {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   const qa = cleanApi(decodeURIComponent((location.search.match(/[?&]api=([^&]+)/) || [])[1] || '')); if (qa) { await DB.set('api', qa); history.replaceState(null, '', location.pathname); }
   S.api = qa || (await DB.get('api')) || API_DEFAULT; S.dev = (await DB.get('dev')) || ''; ajiKeep(); S.user = (await DB.get('user')) || null; S.pid = (await DB.get('pid')) || ''; S.PJ = (await DB.get('PJ')) || null; S.B = (await DB.get(bKey())) || (S.pid ? null : null) || (await DB.get('B')) || null; { const it = await DB.get('items'); if (it) { S.IT = it.m; S.itv = it.v; } } S.Q = (await DB.qall()) || []; S.F = (await DB.get('F')) || null; S.noFull = !!(await DB.get('nofull')); try { prepF(); } catch (e) { S.F = null; }
-  if (/[?&]nt=1/.test(location.search) && S.dev) { S.r = { v: 'notes' }; history.replaceState(null, '', location.pathname); }   // فُتح من إشعار جوال
   await duInit(); history.replaceState(S.r, ''); render(); if (S.dev && navigator.onLine) sync();
-  try { navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.nt && S.dev) { S.NT = null; go({ v: 'notes' }); } }); } catch (e) {}
   // محوّل PDF يُجلب مرة في الخلفية ليعمل لاحقاً بلا شبكة
   setTimeout(() => { if (navigator.onLine) ['./pdf.min.js', './pdf.worker.min.js'].forEach(u => fetch(u).catch(() => {})); }, 9000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
