@@ -1841,6 +1841,8 @@ function qtyToBoq(old,rows){ const Q={}; rows.forEach(r=>{ if(r.c) Q[r.c]=r.q===
 const boqSameLines=(a,b)=>JSON.stringify((a||[]).map(l=>[l.c,+l.p||0,l.d===''||l.d==null?'':+l.d]))===JSON.stringify((b||[]).map(l=>[l.c,+l.p||0,l.d===''||l.d==null?'':+l.d]));
 // المالك 08-12: سطور نموذج القياس من المقايسة للإنشاءات (مثل الخادم measFromBoq_) — تملأ نموذج التعديل إن لم يُعدَّل بعد
 function measFromBoq(boq,desc){ return (boq||[]).filter(l=>/^(30101|30401|30402|50502|30202)/.test(l.c)).map(l=>{ const q=l.d!==''&&l.d!=null?l.d:l.p, c=l.c, r={from:(desc&&desc(c))||c}; if(/^3040/.test(c)) r.total=q; else if(/^30101010?7/.test(c)) r.a_l=q; else if(/^30101010?5/.test(c)) r.t_l=q; else if(/^301010/.test(c)) r.x_l=q; else if(/^5050/.test(c)) r.pipe=q; else r.joints=q; return r; }); }
+// المالك 08-12: توقيع ممثل المقاول المرسوم على جوال المهندس — يُطبع في خانة توقيع المقاول الموجودة في النموذج
+const ctrSig=s=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(String(s||''))&&String(s).length<=24000?`<img class="sig" src="${s}" style="max-height:34px;max-width:100%">`:'';
 async function qdMqModal(C,V,code){ const wo=!/^D9:/.test(String(V.ctx.key||'')), bq=code==='QTY'&&wo; if((bq||(wo&&code==='MEAS'))&&!S.items){ try{ await boqItemsLoad(); }catch(e){} } else if(!S.items) boqItemsLoad().then(()=>{ S.itemsL=null; }).catch(()=>{});
   const o=V.ctx.o, d=V.d, isQ=code==='QTY', Q=JSON.parse(JSON.stringify((isQ?d.qty:d.meas)||{})), F=C.forms[code], B0=((V.ext||{}).boq)||[], itm=c=>(S.items&&S.items.m&&S.items.m[c])||[], mq=!isQ&&wo, mEd=mq&&!!(d.meas&&(d.meas.rows||[]).length);
   if(mq&&!mEd) Q.rows=measFromBoq(B0,c=>((V.ext||{}).items||{})[c]&&V.ext.items[c][0]||itm(c)[0]);
@@ -3487,7 +3489,7 @@ function fmPrintHtml(f,o,M,sg){
      <tr style="height:230px"><td colspan="3" style="vertical-align:top"><div>وصف المخالفات</div><div class="v" style="color:#1F4E9A;text-align:center;margin-top:60px;white-space:pre-wrap">${e(d.desc)}</div>${d.action?`<div style="margin-top:14px">الإجراء المطلوب: <span style="color:#1F4E9A">${e(d.action)}</span></div>`:''}</td><td colspan="3" style="vertical-align:top;padding:0">${ph[0]?`<img class="pimg" src="${ph[0]}" style="max-height:78mm;height:78mm">`:''}</td></tr></table>
      <table>${C}<tr class="hbar"><td colspan="6">المصادقة</td></tr>
      <tr style="height:44px"><td>اسم محرر المحضر</td><td class="v">${e(d.author)}</td><td>الرقم الوظيفي</td><td class="v">${e(sg.emp_no)}</td><td>التوقيع</td><td class="c">${sig}</td></tr>
-     <tr style="height:44px"><td>اسم مستلم المحضر للمقاول</td><td class="v">${e(d.receiver)}</td><td>الرقم الوظيفي/الاقامة</td><td class="v">${e(d.receiver_id)}</td><td>التوقيع</td><td></td></tr>
+     <tr style="height:44px"><td>اسم مستلم المحضر للمقاول</td><td class="v">${e(d.receiver)}</td><td>الرقم الوظيفي/الاقامة</td><td class="v">${e(d.receiver_id)}</td><td>التوقيع</td><td class="c">${ctrSig(d.ctr_sig)}</td></tr>
      <tr><td>الوقت</td><td class="v" colspan="2">${e(d.time)}</td><td>التاريخ</td><td class="v" colspan="2">${e(d.date)}</td></tr>
      <tr class="hbar"><td colspan="6">اعتماد ${e(AP.t)}</td></tr>
      <tr style="height:52px"><td>اسم ${e(AP.t)}</td><td class="v">${e(AP.n)}</td><td>التوقيع</td><td></td><td>التاريخ</td><td></td></tr></table></div>
@@ -3522,7 +3524,7 @@ function fmPrintHtml(f,o,M,sg){
        <tr><td class="a">محرر المحضر / Violation Recorder</td>${V(e(d.author))}<td class="a">مستلم المحضر / Violation Receiver</td>${V(e(d.contractor_rep||d.receiver||''))}</tr>
        <tr><td class="a">الرقم الوظيفي / Badge number</td>${V(e(sg.emp_no||''))}<td class="a">رقم الإقامة / ID number</td>${V(e(d.receiver_id||''))}</tr>
        <tr><td class="a">التاريخ / Date</td>${V(e(d.date))}<td class="a">التاريخ / Date</td>${V(e(d.date))}</tr>
-       <tr style="height:46px"><td class="a">التوقيع / Signature</td><td class="v">${sig}</td><td class="a">التوقيع / Signature</td><td></td></tr>
+       <tr style="height:46px"><td class="a">التوقيع / Signature</td><td class="v">${sig}</td><td class="a">التوقيع / Signature</td><td class="v">${ctrSig(d.ctr_sig)}</td></tr>
        <tr style="height:40px"><td class="a">اعتماد ${e(AP.t)}</td><td class="v">${e(AP.n)}</td><td class="a">التوقيع / Signature</td><td></td></tr></table>
        <div style="margin-top:8px;font-weight:700;text-decoration:underline;font-size:11px">ملاحظة: في حالة امتناع ممثل المقاول (مدير موقع المشروع أو من ينوبه) عن إستلام المحضر أو توقيعه، يقوم المقاول بكتابة سبب الامتناع أدناه (سبب عدم التوقيع على المخالفة):</div>
        <div style="position:relative;min-height:80px;border:1px solid #000;margin-top:4px;padding:6px;white-space:pre-wrap;font-size:11px">${e(d.statement||d.contractor_note||'')}${st&&i===its.length-1?`<img src="${L.stamp}" style="position:absolute;left:8%;top:4px;max-height:76px">`:''}</div></div></div>`; };
@@ -3541,7 +3543,7 @@ function fmPrintHtml(f,o,M,sg){
      <div style="font-size:11px;margin:8px 0;font-weight:700"><span style="color:#C00">ملاحظة:</span> حسب شروط العقد، الكشف على الموقع مسؤولية المقاول، ويجب توقيع النموذج مع الاستشاري / ممثل الموقع في حالة عدم وجود ملاحظات تعيق التنفيذ.</div>
      <table class="bx"><colgroup><col style="width:50%"><col style="width:50%"></colgroup>
      <tr style="height:78px"><td><div class="k">اسم ممثل الاستشاري / ممثل الموقع</div><div class="c" style="margin-top:8px">${e(d.author)}</div></td><td><div class="k">التوقيع</div><div class="c">${sig}</div></td></tr>
-     <tr style="height:78px"><td><div class="k">اسم ممثل المقاول</div><div class="c" style="margin-top:8px">${e(d.contractor_rep)}</div></td><td><div class="k">التوقيع</div></td></tr>
+     <tr style="height:78px"><td><div class="k">اسم ممثل المقاول</div><div class="c" style="margin-top:8px">${e(d.contractor_rep)}</div></td><td><div class="k">التوقيع</div><div class="c">${ctrSig(d.ctr_sig)}</div></td></tr>
      <tr style="height:78px"><td><div class="k">اسم ممثل شركة الكهرباء</div><div class="c" style="margin-top:8px">${e(d.pdc_rep)}</div></td><td><div class="k">التوقيع</div></td></tr></table>
      ${stPhRow(st,L.stamp,ph,74)}</div></div>`; }
   return `<div class="pf mee">${logos(L.se,L.pdc)}<div class="ttl">محضر إجتماع<span class="no">${fmNo(f)}</span></div>
@@ -3557,7 +3559,7 @@ function fmPrintHtml(f,o,M,sg){
    <div class="sec">مبررات المقاول</div><div class="pbox" style="min-height:130px;font-size:14px">${e(d.justify)}</div>
    <div class="sec">الحضور</div>
    <table><colgroup><col style="width:17%"><col style="width:28%"><col style="width:13%"><col style="width:42%"></colgroup>
-   <tr><td class="k">ممثل المقاول :</td><td class="c">${e(d.contractor_rep)}</td><td class="k">التوقيع:</td><td class="sg"></td></tr>
+   <tr><td class="k">ممثل المقاول :</td><td class="c">${e(d.contractor_rep)}</td><td class="k">التوقيع:</td><td class="sg">${ctrSig(d.ctr_sig)}</td></tr>
    <tr><td class="k">ممثل الإستشاري :</td><td class="c">${e(d.author)}</td><td class="k">التوقيع:</td><td class="sg">${sig}</td></tr></table>
    ${stPhRow(st,L.stamp,ph,56)}</div>`;
 }
