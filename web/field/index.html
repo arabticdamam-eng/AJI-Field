@@ -31,7 +31,7 @@ h3{margin:12px 0 6px;font-size:16px}
 .fl{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.fl:first-child{border-top:0}.fl .n{flex:1}.fl.rj{background:var(--danbg)}
 .k{display:inline-block;min-width:24px;text-align:center;border-radius:10px;font-weight:700}.k0{color:var(--mut)}.k1{color:var(--warn);background:var(--warnbg)}.k2{color:var(--ok);background:var(--okbg)}
 .ph{display:flex;gap:8px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}.ph .n{flex:1;font-size:14px}
-.th{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.th span{position:relative}.th img{width:62px;height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.th .x{position:absolute;top:-7px;left:-7px;background:#fff;color:var(--dan);border-radius:50%;padding:0 5px;font-weight:700;cursor:pointer;border:1px solid var(--line)}
+.th{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.vth{display:flex;flex-direction:column;align-items:center;justify-content:center;width:62px;height:62px;border-radius:8px;border:1px solid var(--line);font-size:24px;text-decoration:none;background:#f4f4f4}.vth small{font-size:9px;color:var(--mut)}.th span{position:relative}.th img{width:62px;height:62px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.th .x{position:absolute;top:-7px;left:-7px;background:#fff;color:var(--dan);border-radius:50%;padding:0 5px;font-weight:700;cursor:pointer;border:1px solid var(--line)}
 .th .loc{outline:2px dashed var(--warn)}.th .k{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:#fff;color:var(--pri,#0E7C86);border-radius:10px;padding:0 7px;font-weight:700;cursor:pointer;border:1px solid var(--line);font-size:13px;line-height:18px}
 .cam{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:20px;background:#fff;cursor:pointer}
 .qi{padding:10px 0;border-top:1px solid var(--line)}.qi .tx{font-size:15px}.qi small{display:block;color:var(--mut);direction:ltr;text-align:left;font-size:11px}
@@ -252,6 +252,7 @@ function applyOp(d, op) {
   const C = S.B.cat;
   if (op.t === 'qd') { const o = op.op;
     if (o.net !== undefined) d.net = o.net; if (o.eq) d.eq = o.eq; if (o.mw) d.mw = o.mw; if (o.wt !== undefined) d.wt = o.wt; if (o.qty !== undefined) d.qty = o.qty; if (o.meas !== undefined) d.meas = o.meas; if (o.measSig) { d.meas = Object.assign({}, d.meas || {}, { con_rep: o.measSig.name, con_sig: o.measSig.sig }); }
+    if (o.bl) { d.bl = d.bl || {}; const m = Object.assign({}, d.bl[o.bl.n] || {}); ['req', 'note'].forEach(k => { if (o.bl[k] !== undefined) { if (o.bl[k]) m[k] = o.bl[k]; else delete m[k]; } }); d.bl[o.bl.n] = m; }
     if (o.hdr) { d.hdr = d.hdr || {}; Object.keys(o.hdr).forEach(h => { if (o.hdr[h]) d.hdr[h] = o.hdr[h]; else delete d.hdr[h]; }); }
     if (o.add) { d.add = [...new Set((d.add || []).concat([o.add]))]; d.drop = (d.drop || []).filter(k => k !== o.add); }
     if (o.drop) { d.drop = [...new Set((d.drop || []).concat([o.drop]))]; d.add = (d.add || []).filter(k => k !== o.drop); }
@@ -399,7 +400,7 @@ function render() {
   // لا يُعاد رسم شاشة تعبئة مفتوحة عند انتهاء مزامنة في الخلفية، فلا يضيع ما يكتبه المهندس (المالك 11-11)
   // أول دخول: تغيير كلمة السر هنا قبل أي شيء (كان يُحوَّل إلى البرنامج الكامل)
   if (S.B.user && S.B.user.must_change && S.r.v !== 'pw') S.r = { v: 'pw', force: 1 };
-  const v = S.r.v, sig = JSON.stringify(S.r); if ((v === 'chk' || v === 'mq' || v === 'pw' || v === 'me' || v === 'map') && S.rv === sig && A.firstChild) return; S.rv = sig; if (v === 'pw') return pwView(A); if (v === 'me') return meView(A); if (v === 'att') return attView(A); if (v === 'full') return fullView(A); if (v === 'rec') return recView(A); if (v === 'review') return reviewView(A); if (v === 'item') return itemView(A); if (v === 'chk') return chkView(A); if (v === 'mq') return mqView(A); if (v === 'form') return formView(A); if (v === 'csig') return csigView(A); if (v === 'boq') return boqView(A); if (v === 'queue') return queueView(A); if (v === 'mt') return mtView(A); if (v === 'map') return mapView(A); if (v === 'duty') return dutyView(A); homeView(A);
+  const v = S.r.v, sig = JSON.stringify(S.r); if ((v === 'chk' || v === 'mq' || v === 'pw' || v === 'me' || v === 'map') && S.rv === sig && A.firstChild) return; S.rv = sig; if (v === 'pw') return pwView(A); if (v === 'me') return meView(A); if (v === 'att') return attView(A); if (v === 'full') return fullView(A); if (v === 'rec') return recView(A); if (v === 'review') return reviewView(A); if (v === 'item') return itemView(A); if (v === 'chk') return chkView(A); if (v === 'mq') return mqView(A); if (v === 'form') return formView(A); if (v === 'csig') return csigView(A); if (v === 'bl') return blView(A); if (v === 'boq') return boqView(A); if (v === 'queue') return queueView(A); if (v === 'mt') return mtView(A); if (v === 'map') return mapView(A); if (v === 'duty') return dutyView(A); homeView(A);
 }
 // ---------- حسابي: كلمة السر و«ملفي» (التوقيع والإجازة) — نُقلت من البرنامج الكامل (المالك 11-11) ----------
 function pwView(A) { const force = !!(S.B.user && S.B.user.must_change);
@@ -772,9 +773,10 @@ function itemView(A) {
     ${it.d9 ? '' : `<h3>مرفقات أخرى</h3><div class="card"><div class="muted">أي ملف عام لأمر العمل (رسائل، مخططات، مستندات). يظهر في البرنامج ضمن «مرفقات أمر العمل».${S.Q.filter(q => q.t === 'att' && q.ref === key && !isPlan(q.name)).length ? ' — بانتظار الإرسال: ' + S.Q.filter(q => q.t === 'att' && q.ref === key && !isPlan(q.name)).length : ''}</div>
       <div class="row" style="margin-top:8px"><label class="cam btn">📷 تصوير<input type="file" accept="image/*" capture="environment" multiple data-at="1" hidden></label><label class="cam btn">📎 ملفات<input type="file" multiple data-at="1" hidden></label><button id="attv">📎 مرفقات أمر العمل</button></div>${qTh(S.Q.filter(q => q.t === 'att' && q.ref === key && !isPlan(q.name)))}<div id="attsent">${attSent(key, 0)}</div></div>`}
     <h3>صور الجودة المطلوبة</h3>${ph || '<div class="card muted">اختر المعدّات لتظهر قائمة الصور.</div>'}
+    ${blOn(it, P) ? `<h3>🏗 إغلاق بلدي</h3><button class="card item" id="blgo"><div class="row">${blState(d).map(b => `<span class="pill ${b.done ? 'p-ok' : ''}">${b.done ? '✓' : '○'} ${b.n}</span>`).join(' ')}<span class="sp"></span><b>تصوير المراحل ←</b></div><div class="muted" style="margin-top:4px">الصورة المشتركة مع صور الجودة تُحفظ مرة واحدة وتظهر في المكانين.</div></button>` : ''}
     <h3>ملف الجودة والسلامة</h3><div class="card"><div class="muted">بعد إنشائه لك 72 ساعة للتعديل وإعادة الإنشاء، ثم يُقفل ولا يُفتح إلا إذا أرجعه مهندس الجودة للتصحيح. أنشئه بعد إرسال كل الصور والنماذج (يحتاج اتصالاً)${S.Q.some(q => q.ref === key) ? ' — <b>ما زال عندك ' + S.Q.filter(q => q.ref === key).length + ' بانتظار الإرسال</b>' : ''}</div>
       <div class="row" style="margin-top:8px"><button class="pri" id="qbuild">📤 ${it.qf_url ? 'إعادة إرسال الملف للجودة' : 'إرسال الملف للجودة'}</button>${it.qf_url ? `${/^live:/.test(it.qf_url) ? '' : `<a class="btn" href="${esc(it.qf_url)}" target="_blank" rel="noopener">👁 النسخة المحفوظة PDF</a>`}${it.qf_status ? `<span class="pill">${esc(it.qf_status)}</span>` : ''}${it.qf_at ? `<span class="muted" title="وقت آخر إرسال للجودة">أُرسل ${esc(String(it.qf_at).slice(5, 16))}</span>` : ''}` : ''}<a class="btn" href="./app.html?qp=${encodeURIComponent(key)}&code=*" title="معاينة الملف كاملاً وطباعته">🖨 معاينة / PDF</a><a class="btn" href="./app.html?qp=${encodeURIComponent(key)}&code=FRM" title="النماذج وحدها — بلا صور الجودة وبلا صور السلامة ومستنداتها">🖨 النماذج فقط</a>${it.d9 ? `<a class="btn" href="./app.html?cc=${encodeURIComponent(key)}" title="شهادة إنجاز الأعمال — تُعبّأ تلقائياً وتُطبع ملفاً مستقلاً">📜 شهادة الإنجاز</a>` : ''}${it.d9 && it.id ? `<a class="btn" href="./app.html?inv=${encodeURIComponent(it.id)}" title="فاتورة أرابتك ومسودة فاتورة المقاول — للعرض والطباعة">🧾 الفاتورة</a>` : ''}${S.B.qe || S.B.admin ? `<a class="btn" href="./app.html?qp=${encodeURIComponent(key)}&code=SUM" title="المحتويات والبنود الناقصة — لا يدخل في الملف">📋 ملخص الملف</a>` : ''}<label class="cam btn" style="font-size:12px" title="ملف جودة PDF جاهز يُرفع كما هو ويُرسل لمهندس الجودة">رفع ملف جاهز<input type="file" accept="application/pdf" id="qready" hidden></label></div><div id="qbmsg" class="muted" style="margin-top:6px"></div></div></div>`;
-  wire(); navWire(); uWire(it);
+  wire(); navWire(); uWire(it); if ($('#blgo')) $('#blgo').onclick = () => go({ v: 'bl', key });
   // المالك 13-11: الملف المُنشأ للعرض والطباعة فقط — تُزال أدوات التعديل (والخادم يرفض أي تعديل كذلك)
   if (it.lock) { $$('input[data-up],input[data-sf],#qready').forEach(i => { const l = i.closest('label'); if (l) l.remove(); }); $$('[data-del],[data-drop],[data-sfk],[data-sfx],[data-chk],[data-mq],#add,#hdsave,#qbuild').forEach(e => e.remove()); $$('#net,#mw,#wt,#jt,[data-eq],[data-hd],#hd100').forEach(e => { e.disabled = true; }); }
   // روابط صور السلامة الموقّعة تُجلب مرة عند فتح الأمر متصلاً
@@ -783,6 +785,7 @@ function itemView(A) {
   if ($('#qbuild')) $('#qbuild').onclick = async () => { const M = $('#qbmsg'), B = $('#qbuild'); if (!navigator.onLine) return toast('إنشاء الملف يحتاج اتصالاً بالإنترنت', 4000);
     if (S.Q.some(q => q.ref === key)) { if (!confirm('ما زال عندك ' + S.Q.filter(q => q.ref === key).length + ' بانتظار الإرسال، ولن تدخل في الملف. إنشاء الملف الآن؟')) return; }
     // كان يفحص ST.miss.length و ST.miss عدد لا قائمة، فلا يُسأل أبداً ويرفض الخادم الملف الناقص («ناقص 45 بنداً») — المالك 13-11
+    if (blOn(it, P)) { const bm = blState(d).filter(b => b.n < 4 && !b.done).map(b => b.n + '. ' + b.name); if (bm.length && !confirm('مراحل إغلاق بلدي غير مكتملة:\n' + bm.join('\n') + '\n\nيمكن إنشاء ملف الجودة الآن وإكمالها لاحقاً. متابعة؟')) return; }
     let force = false; if (+ST.miss > 0) { if (!confirm('الملف ناقص ' + ST.miss + ' بنداً (نماذج أو صور لم تُعبّأ).\n\nإنشاء الملف رغم النقص وإرساله لمهندس الجودة؟')) return; force = true; }
     if (!(S.B.qe || S.B.admin) && !it.qf_url && !confirm('بعد إرسال الملف للجودة لك 72 ساعة للتعديل وإعادة الإرسال، ثم يُقفل التعديل ولا يُفتح إلا إذا أرجعه مهندس الجودة للتصحيح.\n\nإرسال الملف الآن؟')) return;
     B.disabled = true; M.textContent = 'جارٍ إرسال الملف للجودة…';
@@ -859,6 +862,65 @@ function itemView(A) {
     try { for (const f of files) { if (f.type === 'application/pdf') { if (f.size > 15e6) throw new Error('الملف أكبر من 15 ميغابايت'); await enqueue({ t: 'up', ref: key, slot, b64: await fileB64(f), mime: 'application/pdf', thumb: '' }); }
         else { const [p] = await takePhotos([f], it, !!inp.dataset.cam); await enqueue({ t: 'up', ref: key, slot, b64: p.b64, mime: p.mime, loc: p.loc, thumb: p.thumb }); } } toast('حُفظت على الجوال' + (navigator.onLine ? '' : ' — تُرسل عند الاتصال')); }
     catch (e) { toast(e.message, 4000); } });
+}
+// ---------- إغلاق بلدي (المالك 12-12): أربع مراحل بصورها وفيديو قصير لكل مرحلة ----------
+// البند المقابل لبند في صور ملف الجودة يُحفظ هناك (صورة واحدة تظهر في المكانين)؛ وبعد قفل ملف الجودة يُحفظ في خانة الإغلاق الخاصة.
+const blSlot = (n, i) => { const x = S.B.cat.bl[n].items[i]; return x[1] || ('BL' + (n + 1) + ':' + i); }, blOwn = (n, i) => 'BL' + (n + 1) + ':' + i;
+const blOn = (it, P) => !!(S.B.cat.bl && ((P.cats || []).some(e => e === 'EXC' || e === 'CAB') || (it.d9 && (P.cats || [])[0] === 'CF')));
+function blState(d) { const ph = d.ph || {}, meta = d.bl || {}; return (S.B.cat.bl || []).map((S0, n) => { let pics = 0, vids = 0, ok = 0, need = 0;
+  S0.items.forEach((x, i) => { const a = blSlot(n, i), b = blOwn(n, i), L = (ph[a] || []).concat(a === b ? [] : (ph[b] || [])); if (x[2]) vids += L.length; else { pics += L.length; need++; if (L.length) ok++; } });
+  const m = meta[n + 1] || {}; return { n: n + 1, name: S0.name, pics, vids, done: S0.minPh ? pics >= S0.minPh && vids > 0 : ok === need && vids > 0, req: m.req || '', note: m.note || '' }; }); }
+const isVid = x => /^video\//.test(x.mime || '');
+const vidUrl = id => (id = (S.B && S.B.mv && S.B.mv[id]) || id, /^p:/.test(id)) ? 'https://cnauqprdllsboiayfrgn.supabase.co/storage/v1/object/public/pub/' + String(id).slice(2).split('/').map(encodeURIComponent).join('/') : 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view';
+function blView(A) {
+  const key = S.r.key, it = itemOf(key); if (!it) { go({ v: 'home' }); return; }
+  const d = docOf(key), BS = blState(d), V = S.r.blv || (S.r.blv = {}), C = S.B.cat, lk = !!it.lock;
+  const first = (BS.find(b => !b.done) || { n: 0 }).n;
+  const th = (L, slot, ro) => (L || []).map(x => `<span>${isVid(x) ? (x.local ? '<span class="vth">🎥<small>بانتظار الإرسال</small></span>' : `<a class="vth" href="${esc(vidUrl(x.id))}" target="_blank" rel="noopener">🎥</a>`) : `<img class="${x.local ? 'loc' : ''}" src="${x.local ? x.thumb || '' : phUrl(x.id, 160)}" alt="">`}${ro ? '' : `<b class="x" data-bdel="${esc(slot)}" data-id="${esc(x.id)}">✕</b>`}</span>`).join('');
+  A.innerHTML = topBar('إغلاق بلدي — ' + (it.d9 ? 'D9 ' : '') + it.wo, 1) + `<div class="wrap">
+    <div class="card muted">المرحلة الأولى: 4 صور على الأقل وفيديو. بقية المراحل: صورة لكل بند وفيديو. الصور تُختم بالتاريخ والموقع ورقم الأمر، والفيديو حتى 30 ثانية.${lk ? '<div style="margin-top:4px;color:var(--pri)">🔒 ملف الجودة مقفل: ما تصوّره الآن يُحفظ في الإغلاق فقط.</div>' : ''}</div>
+    ${C.bl.map((S0, n) => { const B = BS[n], v = V[n + 1] || {}, prevOk = n === 0 || BS[n - 1].done;
+      return `<details class="card" ${B.n === first || (!first && n === 3) ? 'open' : ''}><summary style="cursor:pointer;font-weight:700"><span class="k ${B.done ? 'k2' : 'k0'}">${B.done ? '✓' : '○'}</span> ${B.n}. ${esc(S0.name)} <span class="muted" style="font-weight:400">· 📷 ${B.pics}${S0.minPh ? '/' + S0.minPh : ''} · 🎥 ${B.vids}${B.req ? ' · طلب ' + esc(B.req) : ''}</span></summary>
+        ${prevOk ? '' : '<div class="muted" style="color:var(--warn);margin-top:6px">⚠ المرحلة السابقة لم تكتمل بعد.</div>'}
+        ${S0.items.map((x, i) => { const a = blSlot(n, i), b = blOwn(n, i), up = lk ? b : a, La = (d.ph || {})[a] || [], Lb = a === b ? [] : ((d.ph || {})[b] || []), has = La.length + Lb.length;
+          return `<div class="ph"><span class="k ${has ? 'k2' : 'k0'}">${has ? '✓' : '○'}</span><div class="n">${x[2] ? '🎥 ' : ''}${esc(x[0])}${x[1] ? ' <span class="muted" style="font-size:11px">· مشتركة مع صور الجودة</span>' : ''}<div class="th">${th(La, 'p:' + a, lk && a !== b)}${th(Lb, 'p:' + b)}</div></div>${x[2]
+            ? `<button class="cam" data-brec="p:${up}" title="تسجيل فيديو">🎥</button><label class="cam" title="اختيار فيديو">📁<input type="file" accept="video/*" data-bvid="p:${up}" hidden></label>`
+            : `<label class="cam">📷<input type="file" accept="image/*" capture="environment" data-bup="p:${up}" data-cam="1" hidden></label><label class="cam">🖼<input type="file" accept="image/*" data-bup="p:${up}" multiple hidden></label>`}</div>`; }).join('')}
+        <div class="f" style="margin-top:8px"><label>رقم طلب بلدي<input data-blr="${n + 1}" value="${esc(v.req != null ? v.req : B.req)}" inputmode="numeric"></label><label>ملاحظة<input data-bln="${n + 1}" value="${esc(v.note != null ? v.note : B.note)}"></label></div>
+        <button data-bls="${n + 1}" style="margin-top:6px">حفظ رقم الطلب والملاحظة</button></details>`; }).join('')}</div>`;
+  wire();
+  $$('[data-blr],[data-bln]').forEach(e => e.oninput = () => { const n = e.dataset.blr || e.dataset.bln; V[n] = V[n] || {}; V[n][e.dataset.blr ? 'req' : 'note'] = e.value; });
+  $$('[data-bls]').forEach(b => b.onclick = async () => { const n = +b.dataset.bls, r = $(`[data-blr="${n}"]`).value.trim(), t = $(`[data-bln="${n}"]`).value.trim(); delete V[n];
+    await enqueue({ t: 'qd', ref: key, op: { bl: { n, req: r, note: t } } }); toast('حُفظ' + (navigator.onLine ? '' : ' — يُرسل عند الاتصال')); });
+  $$('[data-bdel]').forEach(b => b.onclick = async () => { if (!confirm('حذف هذا الملف؟')) return; const id = b.dataset.id;
+    if (/^L\d+$/.test(id)) { const qid = +id.slice(1); await DB.qdel(qid); S.Q = S.Q.filter(x => x.id !== qid); render(); } else enqueue({ t: 'del', ref: key, slot: b.dataset.bdel, fid: id }); });
+  $$('input[data-bup]').forEach(inp => inp.onchange = async () => { const slot = inp.dataset.bup, files = [...inp.files]; inp.value = ''; if (!files.length) return;
+    try { for (const f of files) { const [p] = await takePhotos([f], it, !!inp.dataset.cam); await enqueue({ t: 'up', ref: key, slot, b64: p.b64, mime: p.mime, loc: p.loc, thumb: p.thumb }); } toast('حُفظت على الجوال' + (navigator.onLine ? '' : ' — تُرسل عند الاتصال')); }
+    catch (e) { toast(e.message, 4000); } });
+  $$('input[data-bvid]').forEach(inp => inp.onchange = async () => { const f = inp.files[0], slot = inp.dataset.bvid; inp.value = ''; if (!f) return;
+    try { if (f.size > 15e6) throw new Error('الفيديو أكبر من 15 ميغابايت — سجّله من زر 🎥 (حتى 30 ثانية)'); const mime = /mp4|quicktime/.test(f.type) ? 'video/mp4' : 'video/webm';
+      await enqueue({ t: 'up', ref: key, slot, b64: await fileB64(f), mime, thumb: '' }); toast('حُفظ الفيديو على الجوال' + (navigator.onLine ? '' : ' — يُرسل عند الاتصال')); } catch (e) { toast(e.message, 4000); } });
+  $$('[data-brec]').forEach(b => b.onclick = () => vidRec(blob => blob && (async () => { const mime = /mp4/.test(blob.type) ? 'video/mp4' : 'video/webm';
+    await enqueue({ t: 'up', ref: key, slot: b.dataset.brec, b64: await fileB64(blob), mime, thumb: '' }); toast('حُفظ الفيديو على الجوال' + (navigator.onLine ? '' : ' — يُرسل عند الاتصال')); })().catch(e => toast(e.message, 4000))));
+}
+// مسجّل فيديو داخل التطبيق: الكاميرا الخلفية، جودة منخفضة (≈ 640×480 و 0.35 ميغابت)، يتوقف تلقائياً عند 30 ثانية
+async function vidRec(done) {
+  if (!navigator.mediaDevices || !window.MediaRecorder) return toast('الجهاز لا يدعم التسجيل هنا — استخدم زر 📁 لاختيار فيديو', 5000);
+  let st; try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 20 } }, audio: true }); }
+  catch (e) { try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch (e2) { return toast('لم يُسمح بالكاميرا للتطبيق', 4000); } }
+  const mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm'].find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || '';
+  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px';
+  ov.innerHTML = '<video autoplay muted playsinline style="max-width:100%;max-height:70vh"></video><div style="color:#fff;font-size:22px;font-weight:700" id="vrt">0 / 30</div><div style="display:flex;gap:10px"><button id="vrs" class="pri big">⏺ ابدأ</button><button id="vrc" class="big">إلغاء</button></div>';
+  document.body.appendChild(ov); const vd = ov.querySelector('video'); vd.srcObject = st;
+  let rec = null, parts = [], t0 = 0, tk = 0, out = null;
+  const end = () => { clearInterval(tk); st.getTracks().forEach(t => t.stop()); ov.remove(); };
+  ov.querySelector('#vrc').onclick = () => { out = null; if (rec && rec.state === 'recording') { rec.onstop = null; rec.stop(); } end(); };
+  ov.querySelector('#vrs').onclick = e => { const B = e.target;
+    if (rec && rec.state === 'recording') { rec.stop(); B.disabled = true; return; }
+    try { rec = new MediaRecorder(st, Object.assign({ videoBitsPerSecond: 350000, audioBitsPerSecond: 32000 }, mt ? { mimeType: mt } : {})); } catch (er) { rec = new MediaRecorder(st); }
+    rec.ondataavailable = ev => { if (ev.data && ev.data.size) parts.push(ev.data); };
+    rec.onstop = () => { out = new Blob(parts, { type: (rec.mimeType || mt || 'video/webm').split(';')[0] }); end(); if (out.size > 15e6) return toast('الفيديو أكبر من 15 ميغابايت', 4000); done(out); };
+    rec.start(1000); t0 = Date.now(); B.textContent = '⏹ إيقاف'; tk = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); const T = ov.querySelector('#vrt'); if (T) T.textContent = s + ' / 30'; if (s >= 30 && rec.state === 'recording') rec.stop(); }, 250); };
 }
 // إكمال تلقائي من جدول البنود (المالك 11-11): يطابق أي جزء من الوصف أو رقم البند، ويضع الرقم والوحدة
 const AC_N = t => String(t || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
