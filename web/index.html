@@ -549,8 +549,8 @@ const BC={ db:null,
   open(){ return this.db?Promise.resolve(this.db):new Promise((ok,no)=>{ const r=indexedDB.open('aji-main',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>{ this.db=r.result; ok(this.db); }; r.onerror=()=>no(r.error); }); },
   async tx(mode,f){ const d=await this.open(); return new Promise((ok,no)=>{ const t=d.transaction('kv',mode), q=f(t.objectStore('kv')); let v; if(q) q.onsuccess=()=>v=q.result; t.oncomplete=()=>ok(v); t.onerror=()=>no(t.error); }); },
   get(k){ return this.tx('readonly',s=>s.get(k)).catch(()=>null); }, set(k,v){ return this.tx('readwrite',s=>s.put(v,k)).catch(()=>{}); }, del(k){ return this.tx('readwrite',s=>s.delete(k)).catch(()=>{}); } };
-const READ_FN=/^(bootAll|boot|list|get|mig(Scan|ScanExt|Get|Stats|Batch)$|attMatch|orderDetail|orderFiles|qdGet|qdMeta|qdMyMaint|boqGet|boqItems|boqList|formsMeta|formPhotoData|formSig|appInfo|stampInfo|fileStatus|reportMeta|exportForms|login)/;
-function applyBoot(raw){
+const READ_FN=/^(dataVer|bootAll|boot|list|get|mig(Scan|ScanExt|Get|Stats|Batch)$|attMatch|orderDetail|orderFiles|qdGet|qdMeta|qdMyMaint|boqGet|boqItems|boqList|formsMeta|formPhotoData|formSig|appInfo|stampInfo|fileStatus|reportMeta|exportForms|login)/;
+function applyBoot(raw){ AR.ver=raw.dver==null?AR.ver:raw.dver; AR.at=Date.now();
   S.B=Object.assign({},raw); if(!S._vku){ S._vku=1; VKEEP.user(); } if(unHas()&&!S.un&&!S._unB){ S._unB=1; setTimeout(()=>{ try{ unLoad(); }catch(e){} },1500); } S.pct = {}; S.B.lists.stage.forEach((s,i) => S.pct[s] = +S.B.lists.stage_pct[i]);
   const r = S.B.orders; delete S.B.orders;
   S.orders = r.rows.map(x => { const o={}; r.headers.forEach((k,i)=>o[k]=x[i]); derive(o); return o; });
@@ -581,6 +581,25 @@ async function start(useCache){
   if(tries>=3) { const m=$('#syncm'); if(m) m.classList.remove('on'); return; }
   S.pendB=raw; if(busyUI()){ const m=$('#syncm'); if(m) m.textContent='✓ بيانات جديدة تظهر بعد إغلاق النافذة'; return; } applyFresh();
 }
+// ---------- التحديث التلقائي (المالك 15-12): ما يضيفه الزملاء يظهر دون Ctrl+R ----------
+// عند العودة للصفحة (التبويب، الصحو من النوم أو الإسبات، عودة الاتصال) وكل دقيقتين والصفحة ظاهرة: سؤال صغير «هل تغيّر شيء؟» (dataVer)،
+// ولا تُجلب البيانات إلا إن تغيّرت. تُطبَّق في مكانها بصمت؛ وإن كان المستخدم في نافذة أو يكتب في خانة يظهر «بيانات جديدة — تحديث» ولا يضيع ما كتبه.
+const AR={ver:null,at:0,chk:0,hid:0,run:false}, AR_POLL=120000, AR_AWAY=300000;
+async function arCheck(back){ if(!S.tok||!S.B||S.syncing||AR.run||document.hidden||FOCUS||!navigator.onLine) return;
+  const now=Date.now(); if(now-AR.chk<15000) return; AR.chk=now; AR.run=true;
+  try{ let v=''; try{ v=await api('dataVer',S.tok); }catch(e){ return; }
+    // وضع Google وحده لا بصمة له: يُحدَّث عند العودة بعد غياب 5 دقائق فأكثر
+    if(v?v===AR.ver:!(back&&now-AR.at>AR_AWAY)) return; await arFetch(v); } finally{ AR.run=false; } }
+async function arFetch(v){ const m=$('#syncm'); S.syncing=true; if(m){ m.textContent='⟳ تحديث البيانات…'; m.classList.add('on'); m.onclick=null; m.style.cursor=''; }
+  const w0=S.wseq||0; let raw; try{ raw=await api('bootAll',S.tok); }catch(e){ raw=null; }
+  S.syncing=false; const m2=$('#syncm'); if(m2) m2.classList.remove('on');
+  if(!raw||!S.tok) return; if((S.wseq||0)!==w0) return;   // حفظٌ أثناء الجلب: الفحص التالي يأتي بنسخة تشمله
+  BC.set('boot',{tok:S.tok,at:Date.now(),b:raw}); S.pendB=raw;
+  if(busyUI()){ const m3=$('#syncm'); if(m3){ m3.textContent='✓ بيانات جديدة — اضغط للتحديث'; m3.classList.add('on'); m3.style.cursor='pointer'; m3.onclick=()=>{ if(!$('#mdl')) applyFresh(); else toast('أغلق النافذة أولاً — تُحدَّث البيانات بعدها'); }; } return; }
+  applyFresh(); }
+try{ document.addEventListener('visibilitychange',()=>{ if(document.hidden) AR.hid=Date.now(); else arCheck(true); });
+  addEventListener('pageshow',e=>{ if(e.persisted) arCheck(true); }); addEventListener('online',()=>arCheck(true)); addEventListener('focus',()=>arCheck(true));
+  setInterval(()=>{ if(!document.hidden) arCheck(false); },AR_POLL); }catch(e){}
 const TABC0={map:['#0E6B5C','#E0F3EE'],targets:['#0F4C81','#E3EEF8'],mail:['#5B3A8C','#EFE8F8'],cinv:['#8A5A00','#FFF4DC'],where:['#0F4C81','#E3EEF8'],inbox:['#5B3A8C','#EFE8F8'],orders:['var(--acc)','var(--accbg)'],mine:['#5F5E5A','#F1EFE8'],daily:['#3C3489','#EEEDFE'],forms:['#A32D2D','#FCEBEB'],stalled:['#854F0B','#FAEEDA'],matching:['#3B6D11','#EAF3DE'],boq:['#7A4A12','#F7EEDF'],maint:['#993C1D','#FAECE7'],quality:['#72243E','#FBEAF0'],users:['#0F6E56','#E1F5EE'],import:['#444441','#EDEBE4'],report:['#6B3FA0','#F3EAFB'],olap:['#0B6E8A','#DFF3F8'],dash:['#1F3A5F','#E4EBF5'],permits:['#8A6D0B','#FBF3DA']};
 const SRC_TAB={'المقايسة':'boq','الصيانة والطوارئ':'maint','الإسنادات':'orders','المتعثرات':'stalled','المطابقة والصرف':'matching','الجدول اليومي':'daily','ملفات الجودة':'quality','المخالفات والمحاضر':'forms','أولاب':'olap','رحلة أمر العمل':'users','البرنامج':'mine','التصاريح':'permits'};
 const srcClr=k=>TC(SRC_TAB[COL_SRC[k]])||null;

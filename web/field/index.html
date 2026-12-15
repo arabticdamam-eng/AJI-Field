@@ -207,6 +207,8 @@ async function sync(manual) {
   S.Q.forEach(x => delete x.sending); S.syncing = false; render();
 }
 addEventListener('online', () => { render(); sync(); }); addEventListener('offline', render);
+// المالك 15-12: العودة للتطبيق بعد غياب دقيقتين فأكثر (قفل الجوال، تطبيق آخر) تجلب الجديد — لا بعد التصوير القصير
+let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hidAt = Date.now(); return; } if (hidAt && Date.now() - hidAt > 120000 && navigator.onLine && !document.querySelector('video')) sync(); hidAt = 0; });
 setInterval(() => { if (S.Q.length && navigator.onLine) sync(); }, 60000);
 
 // ---------- the local copy of an order's quality documents = downloaded data + work not sent yet ----------
