@@ -582,9 +582,13 @@ async function start(useCache){
   S.pendB=raw; if(busyUI()){ const m=$('#syncm'); if(m) m.textContent='✓ بيانات جديدة تظهر بعد إغلاق النافذة'; return; } applyFresh();
 }
 // ---------- التحديث التلقائي (المالك 15-12): ما يضيفه الزملاء يظهر دون Ctrl+R ----------
-// عند العودة للصفحة (التبويب، الصحو من النوم أو الإسبات، عودة الاتصال) وكل دقيقتين والصفحة ظاهرة: سؤال صغير «هل تغيّر شيء؟» (dataVer)،
+// عند العودة للصفحة (التبويب، الصحو من النوم أو الإسبات، عودة الاتصال) وكل 10 دقائق والصفحة ظاهرة: سؤال صغير «هل تغيّر شيء؟» (dataVer)،
 // ولا تُجلب البيانات إلا إن تغيّرت. تُطبَّق في مكانها بصمت؛ وإن كان المستخدم في نافذة أو يكتب في خانة يظهر «بيانات جديدة — تحديث» ولا يضيع ما كتبه.
-const AR={ver:null,at:0,chk:0,hid:0,run:false}, AR_POLL=120000, AR_AWAY=300000;
+const AR={ver:null,at:0,chk:0,hid:0,run:false,act:0}, AR_POLL=600000, AR_AWAY=300000, AR_IDLE=180000;   // المالك 16-12: كل 10 دقائق، ولا تطبيق تلقائي لمن عمل خلال 3 دقائق
+// المستخدم يعمل: ضغط أو كتب خلال 3 دقائق، أو في الصفحة خانة مكتوبة لم تُحفظ (أي مكان)، أو نافذة أو تعديل خلية مفتوح ← يظهر الشريط ولا تُطبَّق البيانات
+const arDirty=()=>[...document.querySelectorAll('input,textarea,select')].some(el=>{ if(el.disabled||el.type==='file'||el.type==='hidden') return false; if(el.tagName==='SELECT'){ if(el.multiple) return [...el.options].some(o=>o.selected!==o.defaultSelected); const d=[...el.options].findIndex(o=>o.defaultSelected); return el.selectedIndex!==(d<0?0:d); } if(el.type==='checkbox'||el.type==='radio') return el.checked!==el.defaultChecked; return el.value!==el.defaultValue; });
+const arBusy=()=>busyUI()||Date.now()-AR.act<AR_IDLE||arDirty();
+try{ ['keydown','pointerdown','input','paste','wheel'].forEach(ev=>document.addEventListener(ev,e=>{ if(e.target&&e.target.id==='syncm') return; AR.act=Date.now(); },{capture:true,passive:true})); }catch(e){}
 async function arCheck(back){ if(!S.tok||!S.B||S.syncing||AR.run||document.hidden||FOCUS||!navigator.onLine) return;
   const now=Date.now(); if(now-AR.chk<15000) return; AR.chk=now; AR.run=true;
   try{ let v=''; try{ v=await api('dataVer',S.tok); }catch(e){ return; }
@@ -595,7 +599,7 @@ async function arFetch(v){ const m=$('#syncm'); S.syncing=true; if(m){ m.textCon
   S.syncing=false; const m2=$('#syncm'); if(m2) m2.classList.remove('on');
   if(!raw||!S.tok) return; if((S.wseq||0)!==w0) return;   // حفظٌ أثناء الجلب: الفحص التالي يأتي بنسخة تشمله
   BC.set('boot',{tok:S.tok,at:Date.now(),b:raw}); S.pendB=raw;
-  if(busyUI()){ const m3=$('#syncm'); if(m3){ m3.textContent='✓ بيانات جديدة — اضغط للتحديث'; m3.classList.add('on'); m3.style.cursor='pointer'; m3.onclick=()=>{ if(!$('#mdl')) applyFresh(); else toast('أغلق النافذة أولاً — تُحدَّث البيانات بعدها'); }; } return; }
+  if(arBusy()){ const m3=$('#syncm'); if(m3){ m3.textContent='✓ بيانات جديدة — اضغط للتحديث'; m3.classList.add('on'); m3.style.cursor='pointer'; m3.onclick=()=>{ if(!$('#mdl')) applyFresh(); else toast('أغلق النافذة أولاً — تُحدَّث البيانات بعدها'); }; } return; }
   applyFresh(); }
 try{ document.addEventListener('visibilitychange',()=>{ if(document.hidden) AR.hid=Date.now(); else arCheck(true); });
   addEventListener('pageshow',e=>{ if(e.persisted) arCheck(true); }); addEventListener('online',()=>arCheck(true)); addEventListener('focus',()=>arCheck(true));
