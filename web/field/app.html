@@ -790,7 +790,7 @@ function attKpi(L,id,okFn,what,note,ttl){ okFn=okFn||(o=>attOk(o.att_state)); co
 function attPartKpi(L){ const n=L.filter(o=>attPart(o.att_state)).length; return `<div class="kpi" data-kf="attpart" title="مرفق جزئياً — اضغط لعرضها فقط">مرفق جزئي<b style="color:#A15C00">${n}</b></div>`; }
 const OPTS = k => { const L=S.B.lists, names=S.B.people.map(p=>p.name);
   const stl=stNames().map(stLbl);
-  return ({att_state:ATT_V, cur_stage:[STAGE_OLAP].concat(stl), stage:[STAGE_OLAP].concat(stl), cur_owner:names, site_engineer:names, engineer:names, qf_owner:names, blocker_owner:L.blocker_owner,
+  return ({att_state:ATT_V, cur_stage:stl, stage:stl, cur_owner:names, site_engineer:names, engineer:names, qf_owner:names, blocker_owner:L.blocker_owner,
     last_action:(S.B.journey||[]).filter(x=>x.kind==='إجراء').map(x=>x.code), munib_action:(S.B.journey||[]).filter(x=>x.kind==='إجراء').map(x=>x.code), olap_holder:(S.B.journey||[]).filter(x=>x.kind==='سلة').map(x=>x.name),
     munib_reason:L.reason, office:L.office, contractor:CONTR_CN(),
     permit:['تم اصدار التصريح','لم يتم الإصدار','تصريح منتهي','لا ينطبق'], materials:['تم صرف المواد','صرف جزئي','لم يتم الصرف','مواد غير متوفره','مشكلة نظام'], munib_outage:['غير مجدول','مجدول','تم بشكل جزئي','تم التشغيل','لا ينطبق']})[k]; };
