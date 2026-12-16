@@ -72,19 +72,33 @@ const phUrl = (id, w) => SU[id] ? SU[id] : (id = (S.B && S.B.mv && S.B.mv[id]) |
 // ---------- storage (IndexedDB): kv = settings and the downloaded data, q = work waiting to be sent ----------
 const DB = { db: null,
   // آيفون يغلق اتصال قاعدة الجوال حين يُترك التطبيق في الخلفية؛ كان التطبيق يبقى على الاتصال المغلق فتفشل العملية التالية بـ«database connection is closing» (المالك 15-11): يُعاد فتحه وتُعاد العملية مرة
-  open() { return this.db ? Promise.resolve(this.db) : new Promise((ok, no) => { const r = indexedDB.open('aji-field', 1); r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('kv'); d.createObjectStore('q', { keyPath: 'id', autoIncrement: true }); }; r.onsuccess = () => { const d = r.result; this.db = d; d.onclose = () => { if (this.db === d) this.db = null; }; d.onversionchange = () => { try { d.close(); } catch (e) {} if (this.db === d) this.db = null; }; ok(d); }; r.onerror = () => no(r.error); r.onblocked = () => no(new Error('قاعدة بيانات الجوال مشغولة')); }); },
+  open() { return this.db ? Promise.resolve(this.db) : new Promise((ok, no) => { const r = indexedDB.open('aji-field', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('q')) d.createObjectStore('q', { keyPath: 'id', autoIncrement: true }); if (!d.objectStoreNames.contains('qb')) d.createObjectStore('qb'); }; r.onsuccess = () => { const d = r.result; this.db = d; d.onclose = () => { if (this.db === d) this.db = null; }; d.onversionchange = () => { try { d.close(); } catch (e) {} if (this.db === d) this.db = null; }; ok(d); }; r.onerror = () => no(r.error); r.onblocked = () => no(new Error('قاعدة بيانات الجوال مشغولة')); }); },
   drop() { const d = this.db; this.db = null; try { if (d) d.close(); } catch (e) {} },
   async tx(st, mode, f, again) { let d; try { d = await this.open(); } catch (e) { if (!again) { this.drop(); return this.tx(st, mode, f, 1); } throw new Error('تعذّر فتح التخزين في الجوال — أغلق التطبيق وافتحه ثم أعد المحاولة'); }
     try { return await new Promise((ok, no) => { const t = d.transaction(st, mode), s = t.objectStore(st); let res; const q = f(s); if (q) q.onsuccess = () => res = q.result; t.oncomplete = () => ok(res); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('abort')); }); }
     catch (e) { const closed = e && (e.name === 'InvalidStateError' || /clos(ing|ed)|connection/i.test(String(e.message || ''))); if (closed && !again) { this.drop(); return this.tx(st, mode, f, 1); }
       if (closed) throw new Error('تعذّر الحفظ في الجوال — أغلق التطبيق وافتحه ثم أعد المحاولة'); throw e; } },
   get(k) { return this.tx('kv', 'readonly', s => s.get(k)); }, set(k, v) { return this.tx('kv', 'readwrite', s => s.put(v, k)); }, delk(k) { return this.tx('kv', 'readwrite', s => s.delete(k)); },
-  qall() { return this.tx('q', 'readonly', s => s.getAll()); }, qadd(o) { return this.tx('q', 'readwrite', s => s.add(o)); }, qput(o) { return this.tx('q', 'readwrite', s => s.put(o)); }, qdel(id) { return this.tx('q', 'readwrite', s => s.delete(id)); }
+  // المالك 16-12: الصور والصفحات والفيديو في مخزن مستقل (qb) — القائمة في الذاكرة خفيفة، والملف يُقرأ لحظة إرساله فقط
+  // (كان التطبيق يحمّل كل ما ينتظر الإرسال بملفاته عند الفتح فتمتلئ ذاكرة الآيفون مع ملف سلامة كبير وتبقى الشاشة سوداء)
+  qall() { return this.tx('q', 'readonly', s => s.getAll()); }, qput(o) { return this.tx('q', 'readwrite', s => s.put(qLite(o))); },
+  async qadd(o) { const h = qHeavy(o), d = await this.open(); return new Promise((ok, no) => { const t = d.transaction(['q', 'qb'], 'readwrite'); let id; const q = t.objectStore('q').add(qLite(o)); q.onsuccess = () => { id = q.result; if (h) t.objectStore('qb').put(h, id); }; t.oncomplete = () => ok(id); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('abort')); }); },
+  async qdel(id) { await this.tx('q', 'readwrite', s => s.delete(id)); try { await this.tx('qb', 'readwrite', s => s.delete(id)); } catch (e) {} },
+  qbget(id) { return this.tx('qb', 'readonly', s => s.get(id)); },
+  // نقل ملفات البنود القديمة إلى المخزن المستقل بندًا بندًا (مؤشر لا يحمّلها كلها معاً)
+  async qmigrate() { const d = await this.open(); return new Promise(ok => { let n = 0; try { const t = d.transaction(['q', 'qb'], 'readwrite'), qb = t.objectStore('qb'), c = t.objectStore('q').openCursor();
+    c.onsuccess = () => { const cur = c.result; if (!cur) return; const v = cur.value, h = qHeavy(v); if (h) { qb.put(h, cur.key); cur.update(qLite(v)); n++; } cur.continue(); };
+    t.oncomplete = () => ok(n); t.onerror = () => ok(-1); t.onabort = () => ok(-1); } catch (e) { ok(-1); } }); }
 };
+const qHeavy = o => { const h = {}; let has = false; if (o && o.b64) { h.b64 = o.b64; has = true; } if (o && Array.isArray(o.photos) && o.photos.some(p => p && p.b64)) { h.ph = o.photos.map(p => (p && p.b64) || null); has = true; } return has ? h : null; };
+const qLite = o => { const c = Object.assign({}, o); if (qHeavy(o)) c.hv = 1; delete c.b64; if (Array.isArray(c.photos)) c.photos = c.photos.map(p => Object.assign({}, p, { b64: null })); return c; };
+const qStrip = o => { if (o && o.hv) { delete o.b64; if (Array.isArray(o.photos)) o.photos.forEach(p => { if (p) p.b64 = null; }); } };
+async function qThumbB64(b64, mime) { try { const im = new Image(); im.src = 'data:' + mime + ';base64,' + b64; await im.decode(); const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext('2d').drawImage(im, 0, 0); return thumbOf(cv); } catch (e) { return ''; } }
 // a new choice (network / equipment / work kind) replaces the same unsent choice, so ticking many boxes stays one item
 const SAME = (a, b) => (a.t === 'boq' || a.t === 'draw') ? a.t === b.t && a.ref === b.ref && !a.sending : a.t === 'qd' && b.t === 'qd' && a.ref === b.ref && !a.sending && ['net', 'eq', 'mw', 'wt', 'qty', 'meas'].some(k => a.op[k] !== undefined && b.op[k] !== undefined) && Object.keys(a.op).length === 1 && Object.keys(b.op).length === 1;
 async function enqueue(op) { op.at = now(); const old = S.Q.find(x => SAME(x, op));
-  if (old) { Object.assign(old, op, { id: old.id }); delete old.err; await DB.qput(old); } else { op.id = await DB.qadd(op); S.Q.push(op); }
+  if (!op.thumb && op.b64 && /^image\//.test(op.mime || '')) op.thumb = await qThumbB64(op.b64, op.mime);
+  if (old) { Object.assign(old, op, { id: old.id }); delete old.err; await DB.qput(old); } else { op.id = await DB.qadd(op); const L = qLite(op); L.id = op.id; S.Q.push(L); }
   render(); clearTimeout(enqueue.h); enqueue.h = setTimeout(sync, 1500); }
 
 // ---------- server ----------
@@ -194,8 +208,11 @@ async function sync(manual) {
     let op;
     while ((op = S.Q.filter(x => !tried.has(x.id)).sort((a, b) => (a.tries || 0) - (b.tries || 0))[0])) {   // ما تعثّر سابقاً يُرسل آخراً
       tried.add(op.id); op.sending = 1; let rn = 0; RID = () => 'q' + S.dev.slice(0, 8) + '-' + op.id + '-' + String(op.at || '').replace(/\D/g, '') + '-' + (rn++);
-      try { await runOp(op); await DB.qdel(op.id); S.Q = S.Q.filter(x => x.id !== op.id); sent++; nf = 0; RID = null; render(); }
-      catch (e) { delete op.sending; RID = null;
+      if (op.hv && !op.b64 && !(op.photos || []).some(p => p && p.b64)) { const h = await DB.qbget(op.id).catch(() => null);
+        if (!h) { op.err = 'الملف المحفوظ في الجوال غير موجود — احذف هذا البند وأعد رفعه'; delete op.sending; failed++; await DB.qput(op); continue; }
+        if (h.b64) op.b64 = h.b64; if (h.ph && op.photos) op.photos.forEach((p, i) => { if (p) p.b64 = h.ph[i]; }); }
+      try { await runOp(op); qStrip(op); await DB.qdel(op.id); S.Q = S.Q.filter(x => x.id !== op.id); sent++; nf = 0; RID = null; render(); }
+      catch (e) { delete op.sending; RID = null; qStrip(op);
         // تعذّر الوصول: يُسجَّل السبب وعدد المحاولات على البند ويُنتقل لما بعده
         if (e.net) { op.nerr = e.message; op.tries = (op.tries || 0) + 1; stuck++; try { await DB.qput(op); } catch (x) {} if (++nf >= 6 || !navigator.onLine) throw e; render(); continue; }   // المالك 16-12: بنود كثيرة عالقة (ملف سلامة 82 صفحة) — لا يتوقف الإرسال بعد تعثّرين بل يمضي لما بعدها؛ ستة متتالية = انقطاع فعلي
         op.err = e.message; failed++; await DB.qput(op); }
@@ -296,7 +313,7 @@ const attSent = (key, plan) => { const X = S.ATT && S.ATT.key === key ? S.ATT : 
   const im = f => /^image\//i.test(f.mime || '') || /\.(jpe?g|png|webp|gif)$/i.test(f.name || '');
   return `<div class="muted" style="margin-top:6px">المرسل (${L.length})</div><div class="th">${L.map(f => `<span title="${esc((f.name || '') + (f.by ? ' — ' + f.by : ''))}">${im(f) ? `<a href="${esc(f.url || '')}" target="_blank" rel="noopener"><img src="${esc(/^s:/.test(f.id) ? (f.url || '') : phUrl(f.id, 160))}" alt=""></a>` : `<a href="${esc(f.url || '')}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:62px;height:62px;border-radius:8px;border:1px solid var(--line);text-decoration:none;font-size:11px;text-align:center;overflow:hidden;word-break:break-all;color:inherit">📄 ${esc(String(f.name || '').replace(PLAN_PFX, '').slice(0, 14))}</a>`}${X.canDelete || f.mine ? `<b class="x" data-atx="${esc(f.id)}" data-n="${esc(f.name || '')}" title="حذف">✕</b>` : ''}</span>`).join('')}</div>`; };
 // مصغّرات ما ينتظر الإرسال (مرفقات / صور فاتورة) مع ✕ لحذفها من الجوال قبل إرسالها
-const qTh = Q => Q.length ? `<div class="th">${Q.map(q => `<span>${/^image\//i.test(q.mime || '') ? `<img class="loc" src="data:${esc(q.mime)};base64,${q.b64}" alt="">` : `<span class="loc" style="display:flex;align-items:center;justify-content:center;width:62px;height:62px;border-radius:8px;border:2px dashed #B8860B;font-size:11px;text-align:center;overflow:hidden;word-break:break-all">📄 ${esc(String(q.name || 'PDF').slice(0, 14))}</span>`}<b class="x" data-qx="${q.id}" title="حذف">✕</b></span>`).join('')}</div>` : '';
+const qTh = Q => Q.length ? `<div class="th">${Q.map(q => `<span>${/^image\//i.test(q.mime || '') && (q.thumb || q.b64) ? `<img class="loc" src="${q.thumb ? esc(q.thumb) : 'data:' + esc(q.mime) + ';base64,' + q.b64}" alt="">` : `<span class="loc" style="display:flex;align-items:center;justify-content:center;width:62px;height:62px;border-radius:8px;border:2px dashed #B8860B;font-size:11px;text-align:center;overflow:hidden;word-break:break-all">📄 ${esc(String(q.name || 'PDF').slice(0, 14))}</span>`}<b class="x" data-qx="${q.id}" title="حذف">✕</b></span>`).join('')}</div>` : '';
 function kindOf(desc) { const C = S.B.cat, t = String(desc || '').toLowerCase(); for (const [k, re] of (C.mtKw || [])) { try { if (C.mx[k] && new RegExp(re, 'i').test(t)) return k; } catch (e) {} } return 'D9'; }
 function defOf(code, type) { const C = S.B.cat, F = C.forms[code]; if (!F || F.k !== 'chk') return null; const dd = (C.defT && C.defT[code] && C.defT[code][type]) || (C.def && C.def[code]); if (!dd) return null;
   const a = {}; F.items.forEach((x, i) => { if (!x.h && dd[i] && (dd[i] !== 'x' || F.ans === 'ynx')) a[i] = dd[i]; }); return a; }
@@ -1651,8 +1668,10 @@ function boqView(A) {
 (async () => {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   const qa = cleanApi(decodeURIComponent((location.search.match(/[?&]api=([^&]+)/) || [])[1] || '')); if (qa) { await DB.set('api', qa); history.replaceState(null, '', location.pathname); }
-  S.api = qa || (await DB.get('api')) || API_DEFAULT; S.dev = (await DB.get('dev')) || ''; ajiKeep(); S.user = (await DB.get('user')) || null; S.pid = (await DB.get('pid')) || ''; S.PJ = (await DB.get('PJ')) || null; S.B = (await DB.get(bKey())) || (S.pid ? null : null) || (await DB.get('B')) || null; { const it = await DB.get('items'); if (it) { S.IT = it.m; S.itv = it.v; } } S.Q = (await DB.qall()) || []; S.F = (await DB.get('F')) || null; S.noFull = !!(await DB.get('nofull')); try { prepF(); } catch (e) { S.F = null; }
-  await duInit(); history.replaceState(S.r, ''); render(); if (S.dev && navigator.onLine) sync();
+  S.api = qa || (await DB.get('api')) || API_DEFAULT; S.dev = (await DB.get('dev')) || ''; ajiKeep(); S.user = (await DB.get('user')) || null; S.pid = (await DB.get('pid')) || ''; S.PJ = (await DB.get('PJ')) || null; S.B = (await DB.get(bKey())) || (S.pid ? null : null) || (await DB.get('B')) || null; { const it = await DB.get('items'); if (it) { S.IT = it.m; S.itv = it.v; } } S.boot1 = (() => { try { return localStorage.getItem('aji_boot'); } catch (e) { return null; } })(); try { localStorage.setItem('aji_boot', String(Date.now())); } catch (e) {} await DB.qmigrate().catch(() => {}); S.Q = ((await DB.qall()) || []).map(x => (qStrip(x), x)); S.F = (await DB.get('F')) || null; S.noFull = !!(await DB.get('nofull')); try { prepF(); } catch (e) { S.F = null; }
+  // فتح سابق لم يكتمل (تعلّق أو إغلاق قسري): يُفتح على «بانتظار الإرسال» وبلا صور مصغّرة لهذه المرة
+  if (S.boot1 && S.Q.length) { S.safe = 1; S.r = { v: 'queue' }; setTimeout(() => toast('فُتح التطبيق على «بانتظار الإرسال» — اتركه مفتوحاً حتى يُرسل', 5000), 800); }
+  await duInit(); history.replaceState(S.r, ''); render(); setTimeout(() => { try { localStorage.removeItem('aji_boot'); } catch (e) {} }, 8000); if (S.dev && navigator.onLine) sync();
   // محوّل PDF يُجلب مرة في الخلفية ليعمل لاحقاً بلا شبكة
   setTimeout(() => { if (navigator.onLine) ['./pdf.min.js', './pdf.worker.min.js'].forEach(u => fetch(u).catch(() => {})); }, 9000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
