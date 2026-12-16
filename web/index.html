@@ -2628,6 +2628,101 @@ function mtPanel(f){ const box=$('#mtpan'); if(!box) return; box.innerHTML=panHe
       ${panRow('شهادات الإنجاز',C2,cnt(o=>String(o.cert||'').trim()==='تم'),null,null,null)}${panRow('الفواتير المنشأة',C2,inv.length,null,null,null)}${panRow('الـ PO',C2,cnt(o=>has(o,['m_po','mr_po','c_po'])),null,null,null)}${panRow('الفواتير المصروفة',C2,0,null,null,null)}</div></div>
      <div class="muted" style="font-size:12px;margin-top:6px">${Object.keys(sap).length?'حالات الفواتير على الساب: '+Object.keys(sap).map(k=>esc(k)+' '+sap[k]).join(' · ')+'. ':''}الملفات المؤرشفة = ملف الجودة المعتمد. الضغط المتوسط = كابل جهد متوسط وRMU. ${f.doff?'لمكتب '+esc(f.doff)+' فقط.':''}</div>`; };
   const d=$('#mtpand'); d.ontoggle=()=>{ panOpen('mtpan',d.open); if(d.open) setTimeout(draw,0); }; if(d.open) setTimeout(draw,0); }
+// ---------- المالك 16-12: لوحة «أوامر 154 لم يبدأ تنفيذها» (مطوية، بفلتر السنة والشهر والمقاول) وتصديرها إلى باوربوينت قابل للتعديل ----------
+// الأمر هنا = آخر إجراء استشاري 154 (تسليم أمر عمل للمقاول). التصنيف كجدول PDC: 913/912/917 الإيصال، 914 الإحلال، 915/919/920 التعزيز، 916 الربط
+const LA6=['154','203','207','211','155','156'];
+const laCode=o=>(String(o.last_action||'').match(/\d{3}/)||[''])[0];
+const P154_CAT={'913':'الإيصال','912':'الإيصال','917':'الإيصال','914':'الإحلال','915':'التعزيز','919':'التعزيز','920':'التعزيز','916':'الربط'}, P154_CATS=['الإحلال','الإيصال','التعزيز','الربط'];
+const P154_CC={'الإحلال':'#0C7C59','الإيصال':'#4F7CAC','التعزيز':'#D98E04','الربط':'#B23A48','أخرى':'#8A9BAE'};
+const P154_MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const P154_RS={'بانتظار استخراج التصاريح اللازمة':'بانتظار التصاريح','تؤخر المقاول في التنفيذ':'تأخر المقاول في التنفيذ','تؤخر في جدولة الفصل':'تأخر جدولة الفصل','معوقات بالموقع تعيق تنفيذ العمل':'معوقات بالموقع','تؤخر في ادخال إجراءات التنفيذ':'تأخر إدخال إجراءات التنفيذ','بانتظار ادخال خطوات الأصول':'بانتظار خطوات الأصول','بانتظار تعديل المقايسة واعتمادها':'بانتظار تعديل المقايسة','بانتظار ادخال اجراء 155':'بانتظار إجراء 155','تقصير من طرف المقاول في تحديث بيانات الطلب بعد التنفيذ':'تحديث بيانات الطلب'};
+const P154_PS={'لم يتم التقديم على تصريح':['لم يُقدَّم عليه','#B23A48'],'قيد التنسيق والاعتماد':['قيد التنسيق','#D98E04'],'تم صدور التصريح':['صدر التصريح','#0C7C59'],'تم الرفض':['رُفض','#7A1F2B'],'ملغي':['ملغي','#8A9BAE'],'':['بلا بيانات','#C9D1DA']};
+const p154Cat=o=>P154_CAT[String(o.ccode||'')]||'أخرى', p154R=o=>P154_RS[o.munib_reason]||o.munib_reason||'غير محدد', p154P=o=>P154_PS[o.permit_state]?o.permit_state:'';
+const p154Known=m=>{ const k=Object.keys(m).filter(x=>x!=='غير محدد'); return k.length?Object.fromEntries(k.map(x=>[x,m[x]])):m; };   // «أكبر سبب» من الأسباب المسجلة
+function p154Stats(L){ const by=(f)=>{ const m={}; L.forEach(o=>{ const k=f(o); m[k]=m[k]||{n:0,v:0}; m[k].n++; m[k].v+=+o.cost||0; }); return m; };
+  return { n:L.length, v:L.reduce((a,o)=>a+(+o.cost||0),0), cat:by(p154Cat), rs:by(p154R), ps:by(p154P), of:by(o=>o.office||'—'), ct:by(o=>CSHOW(o.contractor,'cn')||'—'), mo:by(o=>String(o.assign_date||'').slice(0,7)) }; }
+function p154Panel(list,go){ const box=$('#p154pan'); if(!box) return; const all=list.filter(o=>laCode(o)==='154');
+  const F=S.p154=S.p154||{y:'',m:'',c:''};
+  const pick=()=>all.filter(o=>{ const d=String(o.assign_date||''); return (!F.y||d.slice(0,4)===F.y)&&(!F.m||d.slice(5,7)===F.m)&&(!F.c||o.contractor===F.c); });
+  const sumTxt=()=>{ const L=pick(); return L.length+' أمراً'+(canCost()?' · '+gFmt(L.reduce((a,o)=>a+(+o.cost||0),0))+' ريال':''); };
+  box.innerHTML=panHead('p154pan','أوامر 154 لم يبدأ تنفيذها',sumTxt());
+  const draw=()=>{ const b=$('#p154panb'); if(!b) return; const L=pick(), T=p154Stats(L), A=p154Stats(all), money=canCost();
+    const ys=[...new Set(all.map(o=>String(o.assign_date||'').slice(0,4)).filter(Boolean))].sort(), ms=[...new Set(all.filter(o=>!F.y||String(o.assign_date||'').startsWith(F.y)).map(o=>String(o.assign_date||'').slice(5,7)).filter(Boolean))].sort();
+    const cs=[...new Set(all.map(o=>o.contractor).filter(Boolean))].sort((a,b)=>CSHOW(a,'cn').localeCompare(CSHOW(b,'cn'),'ar'));
+    const sel=(id,lbl,opts,v,show)=>`<select id="${id}"><option value="">${lbl}</option>${opts.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(show?show(x):x)}</option>`).join('')}</select>`;
+    const top=(m,k)=>Object.entries(m).sort((a,b)=>b[1][k]-a[1][k])[0]||['—',{n:0,v:0}];
+    const tr=top(p154Known(T.rs),money?'v':'n'), tc=top(T.ct,'n'), np=(T.ps['لم يتم التقديم على تصريح']||{n:0}).n, iss=(T.ps['تم صدور التصريح']||{n:0,v:0});
+    const tile=(big,lbl,sub,col)=>`<div style="flex:1;min-width:170px;background:var(--accbg);border-radius:12px;padding:10px 14px"><b style="display:block;font-size:${String(big).length>14?18:26}px;line-height:1.3;color:${col||'inherit'}">${esc(big)}</b><div style="font-weight:700">${lbl}</div><small class="muted">${sub}</small></div>`;
+    const bars=(m,colf,lblf)=>{ const ks=Object.keys(m).sort((a,b)=>m[b].n-m[a].n), mx=Math.max(1,...ks.map(k=>m[k].n)); return ks.map(k=>`<div style="display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12.5px"><span style="width:44%;text-align:right">${esc(lblf?lblf(k):k)}</span><span style="flex:1;background:var(--line);border-radius:4px;height:14px;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(m[k].n/mx*100)}%;background:${colf(k)}"></span></span><b style="min-width:26px">${m[k].n}</b></div>`).join(''); };
+    const RC=['#D98E04','#B23A48','#5B3E96','#7A1F2B','#8A9BAE','#4F7CAC','#324A5F','#0C7C59','#A9B4C0'], rk=Object.keys(A.rs).sort((a,b)=>A.rs[b].n-A.rs[a].n), rcol=k=>RC[rk.indexOf(k)%RC.length]||'#8A9BAE';
+    const top15=L.slice().sort((a,b)=>(+b.cost||0)-(+a.cost||0)).slice(0,15);
+    const mLbl=x=>P154_MN[+x-1]||x;
+    b.innerHTML=`<div class="bar" style="margin:0 0 10px;flex-wrap:wrap;gap:6px">${sel('p4y','كل السنوات',ys,F.y)}${sel('p4m','كل الأشهر',ms,F.m,mLbl)}${sel('p4c','كل المقاولين',cs,F.c,c=>CSHOW(c,'cn'))}<span class="sp"></span><button id="p4list">عرض الأوامر (${L.length})</button><button id="p4ppt" class="pri">تصدير باوربوينت</button></div>
+     <div style="display:flex;gap:10px;flex-wrap:wrap">${tile(T.n,'أمر عمل لم يبدأ',(all.length?Math.round(T.n/all.length*1000)/10:0)+'% من الإجمالي'+(money?' · '+gFmt(T.v)+' ريال':''))}${tile(tr[0],'أكبر سبب '+(money?'قيمةً':'عدداً'),tr[1].n+' أمراً'+(money?' · '+gFmt(tr[1].v)+' ريال':''),rcol(tr[0]))}${tile(np+' من '+T.n,'لم يُقدَّم على تصريحها','صدر التصريح لـ '+iss.n,'#B23A48')}${tile(tc[0],'أكثر مقاول أوامرَ',tc[1].n+' من '+T.n)}</div>
+     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;align-items:flex-start">
+      <div style="flex:1;min-width:260px"><b>حسب النوع</b><table class="jt" style="width:100%;margin-top:6px"><tr><th>النوع</th><th>العدد</th>${money?'<th>القيمة</th>':''}</tr>${P154_CATS.concat(['أخرى']).filter(c=>T.cat[c]).map(c=>`<tr><td style="color:${P154_CC[c]};font-weight:700">${c}</td><td>${T.cat[c].n}</td>${money?`<td>${gFmt(T.cat[c].v)}</td>`:''}</tr>`).join('')}<tr><td><b>المكاتب</b></td><td colspan="${money?2:1}" class="muted">${Object.keys(T.of).map(o=>esc(o)+' '+T.of[o].n).join(' · ')}</td></tr></table></div>
+      <div style="flex:1.3;min-width:280px"><b>سبب عدم البدء</b>${bars(T.rs,rcol)}</div>
+      <div style="flex:1;min-width:240px"><b>حالة التصريح</b>${bars(T.ps,k=>P154_PS[k][1],k=>P154_PS[k][0])}</div></div>
+     <div style="margin-top:12px"><b>أعلى الأوامر قيمةً${L.length>top15.length?' ('+top15.length+' من '+L.length+')':''}</b><div style="overflow:auto"><table class="jt" style="width:100%;margin-top:6px"><tr><th>أمر العمل</th><th>النوع</th><th>المكتب</th><th>المقاول</th>${money?'<th>القيمة</th>':''}<th>سبب عدم البدء</th><th>حالة التصريح</th><th>الإسناد</th></tr>${top15.map(o=>`<tr><td><a class="go" data-p4o="${esc(o.key)}">${esc(o.wo)}</a></td><td>${p154Cat(o)}</td><td>${esc(o.office||'')}</td><td>${esc(CSHOW(o.contractor,'cn'))}</td>${money?`<td>${gFmt(+o.cost||0)}</td>`:''}<td>${esc(p154R(o))}</td><td>${P154_PS[p154P(o)][0]}</td><td>${esc(o.assign_date||'')}</td></tr>`).join('')}</table></div></div>
+     <div class="muted" style="font-size:12px;margin-top:6px">آخر إجراء استشاري 154 (تسليم أمر عمل للمقاول). الأسباب من تقرير المتعثرات، وحالة التصريح من التصاريح، والقيمة التكلفة. التصنيف كجدول PDC.</div>`;
+    const re=()=>{ $('#p154pansub')&&($('#p154pansub').textContent=sumTxt()); draw(); };
+    $('#p4y').onchange=e=>{ F.y=e.target.value; F.m=''; re(); }; $('#p4m').onchange=e=>{ F.m=e.target.value; re(); }; $('#p4c').onchange=e=>{ F.c=e.target.value; re(); };
+    $('#p4list').onclick=()=>{ XF.p154f={label:'154 لم يبدأ'+(F.m?' · '+mLbl(F.m):'')+(F.y?' '+F.y:'')+(F.c?' · '+CSHOW(F.c,'cn'):''),fn:o=>laCode(o)==='154'&&(!F.y||String(o.assign_date||'').startsWith(F.y))&&(!F.m||String(o.assign_date||'').slice(5,7)===F.m)&&(!F.c||o.contractor===F.c)}; go('orders',{},'p154f'); };
+    b.querySelectorAll('[data-p4o]').forEach(a=>a.onclick=()=>openOrder(a.dataset.p4o));
+    $('#p4ppt').onclick=()=>p154Ppt(all,F).catch(e=>toast(e.message,5000)); };
+  const sub=box.querySelector('summary .muted'); if(sub) sub.id='p154pansub';
+  const d=$('#p154pand'); d.ontoggle=()=>{ panOpen('p154pan',d.open); if(d.open) setTimeout(draw,0); }; if(d.open) setTimeout(draw,0); }
+// التصدير: شريحة بالشكل المعروض للاختيار؛ و«كل الأشهر» = الداشبورد الرئيسي + جدول النوع والشهر + شريحة لكل شهر. كل شيء نصوص وجداول ومخططات أصلية قابلة للتعديل
+async function p154Ppt(all,F){ if(!window.PptxGenJS){ toast('جارٍ تحميل أداة الباوربوينت…'); await loadScript('https:\/\/cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'); }
+  const money=canCost(), pres=new PptxGenJS(); pres.layout='LAYOUT_WIDE'; pres.rtlMode=true; pres.title='أوامر 154 لم يبدأ تنفيذها';
+  const W=13.333, X0=0.6, WW=W-1.2, H=c=>c.replace('#',''), NV='1B2A41', MU='5E6E80', LI='EEF2F6', LN='D5DCE4', fmt=n=>Math.round(n).toLocaleString('en-US');
+  const T0={lang:'ar-SA',rtlMode:true,align:'right',fontFace:'Arial',margin:0}, tx=(s,t,o)=>s.addText(t,Object.assign({},T0,o));
+  const card=(s,x,y,w,h,f)=>s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x,y,w,h,rectRadius:0.08,fill:{color:f||LI},line:{color:f||LI}});
+  const th=t=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:'324A5F'},align:'center',fontSize:11,lang:'ar-SA'}}), td=(t,o)=>({text:String(t),options:Object.assign({align:'center',fontSize:11,color:NV,lang:'ar-SA'},o||{})});
+  const rtl=r=>r.slice().reverse(), topt=(x,y,w,cw,rh)=>({x,y,w,colW:rtl(cw),rowH:rh,border:{type:'solid',pt:0.75,color:LN},fontFace:'Arial',margin:0.03});
+  const CH={catAxisLabelFontFace:'Arial',valAxisLabelFontFace:'Arial',dataLabelFontFace:'Arial',legendFontFace:'Arial',catAxisLabelColor:'324A5F',catAxisLabelFontSize:10,dataLabelFontSize:10,legendFontSize:10,valGridLine:{color:'E3E8EE',size:0.5},catGridLine:{style:'none'}};
+  const foot=s=>{ tx(s,'أرابتك جردانة — أوامر 154 التي لم يبدأ تنفيذها · '+S.B.today,{x:X0,y:7.08,w:8,h:0.28,fontSize:10,color:MU,align:'left'}); };
+  const mLbl=x=>P154_MN[+x-1]||x, filt=(y,m)=>all.filter(o=>{ const d=String(o.assign_date||''); return (!y||d.slice(0,4)===y)&&(!m||d.slice(5,7)===m)&&(!F.c||o.contractor===F.c); });
+  const cName=F.c?' · '+CSHOW(F.c,'cn'):'';
+  const kw=(WW-0.75)/4, kx=i=>W-X0-kw-i*(kw+0.25);
+  const kpi=(s,i,big,lbl,sub,col)=>{ const x=kx(i),y=1.1,h=1.15; card(s,x,y,kw,h); tx(s,String(big),{x:x+0.2,y:y+0.08,w:kw-0.4,h:0.55,fontSize:String(big).length>14?18:String(big).length>10?22:28,bold:true,color:H(col||'#'+NV),valign:'middle'}); tx(s,lbl,{x:x+0.2,y:y+0.63,w:kw-0.4,h:0.28,fontSize:12,bold:true,color:NV}); tx(s,sub,{x:x+0.2,y:y+0.9,w:kw-0.4,h:0.24,fontSize:10,color:MU}); };
+  const slide=(L,title)=>{ const T=p154Stats(L), s=pres.addSlide(); s.background={color:'FFFFFF'}; tx(s,title,{x:X0,y:0.3,w:WW,h:0.7,fontSize:24,bold:true,color:NV,valign:'middle'}); foot(s);
+    const top=(m,k)=>Object.entries(m).sort((a,b)=>b[1][k]-a[1][k])[0]||['—',{n:0,v:0}], tr=top(p154Known(T.rs),money?'v':'n'), tc=top(T.ct,'n'), np=(T.ps['لم يتم التقديم على تصريح']||{n:0}).n, iss=(T.ps['تم صدور التصريح']||{n:0,v:0});
+    kpi(s,0,T.n,'أمر عمل لم يبدأ',(all.length?Math.round(T.n/all.length*1000)/10:0)+'% من الإجمالي');
+    kpi(s,1,tr[0],'أكبر سبب '+(money?'قيمةً':'عدداً'),tr[1].n+' أمراً'+(money?' · '+fmt(tr[1].v)+' ريال':''),'#D98E04');
+    kpi(s,2,np+' من '+T.n,'لم يُقدَّم على تصريحها','صدر التصريح لـ '+iss.n,'#B23A48'); kpi(s,3,tc[0],'أكثر مقاول أوامرَ',tc[1].n+' من '+T.n,'#324A5F');
+    const py=2.38, ph=2.15, pw=(WW-0.5)/3;
+    const p1=W-X0-pw; card(s,p1,py,pw,ph,'F7F9FB'); tx(s,'حسب النوع',{x:p1+0.15,y:py+0.06,w:pw-0.3,h:0.3,fontSize:12,bold:true,color:'324A5F'});
+    const rows=[rtl([th('النوع'),th('العدد')].concat(money?[th('القيمة')]:[]))].concat(P154_CATS.concat(['أخرى']).filter(c=>T.cat[c]).map(c=>rtl([td(c,{bold:true,color:H(P154_CC[c])}),td(T.cat[c].n)].concat(money?[td(fmt(T.cat[c].v))]:[]))));
+    rows.push(rtl([td('المكاتب',{bold:true,fill:{color:LI}}),td(Object.keys(T.of).map(o=>o+' '+T.of[o].n).join(' · '),{colspan:money?2:1,fill:{color:LI},fontSize:10})]));
+    s.addTable(rows,topt(p1+0.15,py+0.42,pw-0.3,money?[1.0,0.8,pw-2.1]:[1.4,pw-1.7],0.3));
+    const p2=p1-pw-0.25; card(s,p2,py,pw,ph,'F7F9FB'); tx(s,'سبب عدم البدء',{x:p2+0.15,y:py+0.06,w:pw-0.3,h:0.3,fontSize:12,bold:true,color:'324A5F'});
+    const rk=Object.keys(T.rs).sort((a,b)=>T.rs[b].n-T.rs[a].n), RC=['D98E04','B23A48','5B3E96','7A1F2B','8A9BAE','4F7CAC','324A5F','0C7C59','A9B4C0'];
+    if(rk.length) s.addChart(pres.charts.BAR,[{name:'العدد',labels:rk,values:rk.map(k=>T.rs[k].n)}],Object.assign({x:p2+0.05,y:py+0.35,w:pw-0.1,h:ph-0.4,barDir:'bar',chartColors:rk.map((k,i)=>RC[i%RC.length]),invertedColors:rk.map((k,i)=>RC[i%RC.length]),showValue:true,dataLabelPosition:'outEnd',showLegend:false,catAxisOrientation:'maxMin',valAxisHidden:true},CH));
+    const p3=X0; card(s,p3,py,pw,ph,'F7F9FB'); tx(s,'حالة التصريح',{x:p3+0.15,y:py+0.06,w:pw-0.3,h:0.3,fontSize:12,bold:true,color:'324A5F'});
+    const pk=Object.keys(P154_PS).filter(k=>T.ps[k]);
+    if(pk.length) s.addChart(pres.charts.DOUGHNUT,[{name:'التصاريح',labels:pk.map(k=>P154_PS[k][0]),values:pk.map(k=>T.ps[k].n)}],Object.assign({x:p3+0.05,y:py+0.35,w:pw-0.1,h:ph-0.4,holeSize:55,chartColors:pk.map(k=>H(P154_PS[k][1])),showValue:true,showPercent:false,showLegend:true,legendPos:'r',dataLabelColor:'FFFFFF'},CH,{dataLabelColor:'FFFFFF'}));
+    const top6=L.slice().sort((a,b)=>(+b.cost||0)-(+a.cost||0)).slice(0,6);
+    tx(s,'أعلى الأوامر قيمةً'+(L.length>top6.length?' ('+top6.length+' من '+L.length+')':''),{x:X0,y:4.66,w:WW,h:0.3,fontSize:12,bold:true,color:'324A5F'});
+    const hdr=[th('أمر العمل'),th('النوع'),th('المكتب'),th('المقاول')].concat(money?[th('القيمة بالريال')]:[],[th('سبب عدم البدء'),th('حالة التصريح'),th('تاريخ الإسناد')]);
+    const orows=[rtl(hdr)].concat(top6.map((o,i)=>{ const f={fill:{color:i%2?'FFFFFF':LI}}; return rtl([td(o.wo,Object.assign({bold:true},f)),td(p154Cat(o),f),td(o.office||'',f),td(CSHOW(o.contractor,'cn'),f)].concat(money?[td(fmt(+o.cost||0),f)]:[],[td(p154R(o),f),td(P154_PS[p154P(o)][0],f),td(o.assign_date||'',f)])); }));
+    if(top6.length) s.addTable(orows,topt(X0,4.98,WW,money?[1.35,1.0,1.0,1.55,1.4,2.4,1.75,1.68]:[1.5,1.1,1.1,1.9,2.6,1.9,2.03],0.265));
+    return T; };
+  if(F.m){ slide(filt(F.y,F.m),mLbl(F.m)+' '+(F.y||'')+cName+' — أوامر 154 لم يبدأ تنفيذها'); }
+  else { const L=filt(F.y,''); slide(L,'الداشبورد الرئيسي'+(F.y?' '+F.y:'')+cName+' — أوامر 154 لم يبدأ تنفيذها');
+    const mons=[...new Set(L.map(o=>String(o.assign_date||'').slice(0,7)).filter(Boolean))].sort();
+    // جدول النوع × الشهر (كجدول PDC)
+    const s=pres.addSlide(); s.background={color:'FFFFFF'}; tx(s,'العدد'+(money?' والقيمة':'')+' حسب النوع والشهر'+cName,{x:X0,y:0.3,w:WW,h:0.7,fontSize:24,bold:true,color:NV,valign:'middle'}); foot(s);
+    const cats=P154_CATS.concat(L.some(o=>p154Cat(o)==='أخرى')?['أخرى']:[]), per=money?2:1;
+    const h1=[th('الشهر')].concat(cats.map(c=>({text:c,options:{bold:true,color:'FFFFFF',fill:{color:H(P154_CC[c])},align:'center',fontSize:11,colspan:per,lang:'ar-SA'}})),[{text:'الإجمالي',options:{bold:true,color:'FFFFFF',fill:{color:NV},align:'center',fontSize:11,colspan:per,lang:'ar-SA'}}]);
+    const cell=(LL,f)=>{ const n=LL.length, v=LL.reduce((a,o)=>a+(+o.cost||0),0); return money?[td(n||'—',f),td(n?fmt(v):'—',f)]:[td(n||'—',f)]; };
+    const body=mons.map((m,i)=>{ const f={fill:{color:i%2?'FFFFFF':LI}}, LM=L.filter(o=>String(o.assign_date||'').startsWith(m)); return [td(mLbl(m.slice(5))+' '+m.slice(0,4),Object.assign({bold:true},f))].concat(...cats.map(c=>cell(LM.filter(o=>p154Cat(o)===c),f)),cell(LM,Object.assign({bold:true},f))); });
+    const tf={bold:true,color:'FFFFFF',fill:{color:'324A5F'}}; body.push([td('الإجمالي',tf)].concat(...cats.map(c=>cell(L.filter(o=>p154Cat(o)===c),tf)),cell(L,Object.assign({},tf,{fill:{color:'D98E04'}}))));
+    const nc=1+(cats.length+1)*per, cw=[1.6].concat(Array(nc-1).fill((WW-1.6)/(nc-1)));
+    if(money){ const h2=[].concat(...cats.map(()=>[th('العدد'),th('القيمة')]),[th('العدد'),th('القيمة')]); h1[0].options.rowspan=2; s.addTable([rtl(h1),rtl(h2)].concat(body.map(rtl)),topt(X0,1.2,WW,cw,0.42)); }
+    else s.addTable([rtl(h1)].concat(body.map(rtl)),topt(X0,1.2,WW,cw,0.42));
+    mons.forEach(m=>slide(L.filter(o=>String(o.assign_date||'').startsWith(m)),mLbl(m.slice(5))+' '+m.slice(0,4)+cName)); }
+  await pres.writeFile({fileName:'أوامر_154_لم_تبدأ_'+(F.m?mLbl(F.m)+'_':'')+S.B.today+'.pptx'}); }
 function vDash(){
   if(!window.Chart){ $('#main').innerHTML='<div class="loading">جارٍ تحميل الرسوم البيانية…</div>'; setTimeout(()=>{ if(S.view==='dash') vDash(); },800); return; }
   charts.forEach(c=>c.destroy()); charts=[];
@@ -2640,10 +2735,12 @@ function vDash(){
   $('#main').innerHTML=`<div class="bar">${S.B.user.offices.length>1?sel('doff','كل المكاتب',uniq('office')):''}${sel('dcon','كل المقاولين',uniq('contractor'))}<span class="sp"></span><span class="muted">اضغط على أي رقم أو عمود أو شريحة لفتح الأوامر · اليوم ${S.B.today}</span><button id="xall">تصدير إكسل موحّد</button></div>
    <div class="kpis"><div class="kpi go" data-go="all">إجمالي الأوامر<b>${list.length}</b></div><div class="kpi go" data-go="open">مفتوحة<b>${open.length}</b></div><div class="kpi go" data-go="late30">متأخرة +30 يوماً (قبل 211)<b class="late">${late30}</b></div>
    ${(()=>{ const n=list.filter(isDup).length; return n?`<div class="kpi go" data-go="dup" title="نفس الرقم بنفس النوع أكثر من مرة">أوامر مكررة<b class="late">${n}</b></div>`:''; })()}${(()=>{ const mu=list.filter(isMU); if(!mu.length) return ''; const v=mu.reduce((s,o)=>s+(+o.cost||0),0);
-     return `<div class="kpi go" data-go="mu" title="الأوامر التي يعدّها التقرير الشهري في صف Metering Unit: تكلفتها أكبر من صفر وأقل من 50,000، وغير ملغاة">عدادات (أقل من 50,000)<b>${mu.length}</b>${canCost()?`<small class="muted">${gFmt(v)} ريال</small>`:''}</div>`; })()}<div class="kpi go" data-go="stdir" title="الإفادة / المرحلة تختلف عن الإجراء الأكثر تقدماً في أولاب">مرحلة تحتاج تعديل ▲▼<b>${list.filter(o=>stDir(o)).length}</b></div><div class="kpi go" data-go="stalled" title="دون ما وصل الإجراء 155 أو ما بعده">متعثرات PDC<b>${list.filter(isStalled).length}</b></div><div class="kpi go" data-go="qfmiss">منفّذة بلا ملف جودة<b class="late">${list.filter(qfMissing).length}</b></div><div class="kpi go" data-go="qfwait">بانتظار مراجعة الجودة<b>${list.filter(o=>o.qf_status==='بانتظار الجودة').length}</b></div><div class="kpi go" data-go="confirmed">مؤكد بلا مستخلص<b>${list.filter(o=>/مؤكد/.test(o.oracle)).length}</b></div></div>
+     return `<div class="kpi go" data-go="mu" title="الأوامر التي يعدّها التقرير الشهري في صف Metering Unit: تكلفتها أكبر من صفر وأقل من 50,000، وغير ملغاة">عدادات (أقل من 50,000)<b>${mu.length}</b>${canCost()?`<small class="muted">${gFmt(v)} ريال</small>`:''}</div>`; })()}<div class="kpi go" data-go="stdir" title="الإفادة / المرحلة تختلف عن الإجراء الأكثر تقدماً في أولاب">مرحلة تحتاج تعديل ▲▼<b>${list.filter(o=>stDir(o)).length}</b></div><div class="kpi go" data-go="stalled" title="دون ما وصل الإجراء 155 أو ما بعده">متعثرات PDC<b>${list.filter(isStalled).length}</b></div><div class="kpi go" data-go="qfmiss">منفّذة بلا ملف جودة<b class="late">${list.filter(qfMissing).length}</b></div><div class="kpi go" data-go="qfwait">بانتظار مراجعة الجودة<b>${list.filter(o=>o.qf_status==='بانتظار الجودة').length}</b></div><div class="kpi go" data-go="confirmed">مؤكد بلا مستخلص<b>${list.filter(o=>/مؤكد/.test(o.oracle)).length}</b></div>
+   ${LA6.map(c=>{ const L=list.filter(o=>laCode(o)===c), x=(S.B.journey||[]).find(j=>String(j.code)===c), v=L.reduce((a,o)=>a+(+o.cost||0),0); XF['la'+c]={label:'آخر إجراء استشاري '+c+(x?' — '+jNm(x):''),fn:o=>laCode(o)===c};
+     return `<div class="kpi go" data-go="la${c}" title="الأوامر الواقفة الآن عند هذا الإجراء (آخر إجراء استشاري)">${c}${x?' · '+esc(jNm(x)):''}<b>${L.length}</b>${canCost()&&L.length?`<small class="muted">${gFmt(v)} ريال</small>`:''}</div>`; }).join('')}</div>
    ${canMoney()?'<div id="dmoney" class="kpis" style="margin-top:8px"><div class="kpi muted">جارٍ حساب القيم المالية من التقرير الشهري…</div></div>':''}
    ${J155()?'<div class="card" id="wopan" style="margin-top:10px"></div>':''}${tabOn('maint')?'<div class="card" id="mtpan" style="margin-top:10px"></div>':''}
-   ${J155()?'<div class="card" id="jpsec" style="margin-top:10px"></div>':''}
+   ${J155()?'<div class="card" id="jpsec" style="margin-top:10px"></div>':''}<div class="card" id="p154pan" style="margin-top:10px"></div>
    ${pjSup()&&pjList().length>1?`<div class="card" style="margin-top:10px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b>مقارنة المشاريع</b><span class="sp"></span><button id="pjcb">${S.pjCmp?'تحديث':'عرض المقارنة'}</button></div><div id="pjcmp" class="muted">أرقام كل مشروع جنباً إلى جنب مع الإجمالي.</div></div>`:''}
    <div class="grid">
     <div class="card"><h3>الأوامر حسب المرحلة</h3><div class="ch" style="height:320px"><canvas id="g1"></canvas></div></div>
@@ -2657,10 +2754,15 @@ function vDash(){
    </div>`;
   ['doff','dcon'].forEach(k=>{ if($('#'+k)) $('#'+k).onchange=e=>{f[k]=e.target.value; vDash();}; }); if($('#xall')) $('#xall').onclick=()=>exportUnified();
   // قسم «تقدّم الأوامر في الرحلة»: مخطط بكل إجراءات الرحلة (كل عمود = ما بلغه أو تجاوزه)، الضغط على عمود يجعله الحدّ، وثلاث أيقونات كبيرة للعدد والقيمتين
-  const jpDraw=()=>{ const box=$('#jpsec'); if(!box) return; let src='any'; try{ src=localStorage.getItem('wo_d155')||'any'; }catch(e){} if(!P155[src]) src='any';
+  // المالك 16-12: القسم يُطوى مثل اللوحتين فوقه (مفتوح افتراضياً، ويُحفظ على الجهاز)، والمخطط لا يُرسم وهو مطوي
+  const jpOpen=v=>{ try{ if(v===undefined) return localStorage.getItem('wo_pan_jpsec')!=='0'; localStorage.setItem('wo_pan_jpsec',v?'1':'0'); }catch(e){} return true; };
+  const jpDraw=()=>{ const box0=$('#jpsec'); if(!box0) return; if(!$('#jpsecd')){ box0.innerHTML=`<details id="jpsecd" ${jpOpen()?'open':''}><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px"><b style="font-size:17px">تقدّم الأوامر في الرحلة</b><span class="muted" id="jpsum" style="font-size:12.5px"></span><span class="sp"></span><span class="muted">▾</span></summary><div id="jpsecb" style="margin-top:10px"></div></details>`;
+      const dd=$('#jpsecd'); dd.ontoggle=()=>{ jpOpen(dd.open); if(dd.open) setTimeout(jpDraw,0); }; }
+    const box=$('#jpsecb'); let src='any'; try{ src=localStorage.getItem('wo_d155')||'any'; }catch(e){} if(!P155[src]) src='any';
     const J=(S.B.journey||[]).filter(x=>x.kind!=='سلة'), thr=jpThr(), L=list.filter(o=>jpReach(o,src,thr.i)), m=p155sum(L), est=L.filter(o=>jpRaw(o,src)<thr.i).length;
+    if($('#jpsum')) $('#jpsum').textContent=(thr.code||thr.name||'')+' — '+m.n+' أمراً'; if(!$('#jpsecd').open) return;
     const cnts=J.map(x=>list.filter(o=>jpReach(o,src,x.i)).length), big='font-size:34px;font-weight:700;line-height:1.2;display:block', tile='flex:1;min-width:190px;border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card)';
-    box.innerHTML=`<div class="bar" style="margin:0 0 10px"><b style="font-size:17px">تقدّم الأوامر في الرحلة</b><span class="sp"></span><label class="muted" style="display:flex;gap:6px;align-items:center">المصدر <select id="d155" style="font-size:15px">${Object.keys(P155).map(k=>`<option value="${k}" ${k===src?'selected':''}>${P155[k]}</option>`).join('')}</select></label>${jpKey(thr)!==jpKey(J155())?'<button id="jp155">العودة إلى 155</button>':''}</div>
+    box.innerHTML=`<div class="bar" style="margin:0 0 10px"><span class="sp"></span><label class="muted" style="display:flex;gap:6px;align-items:center">المصدر <select id="d155" style="font-size:15px">${Object.keys(P155).map(k=>`<option value="${k}" ${k===src?'selected':''}>${P155[k]}</option>`).join('')}</select></label>${jpKey(thr)!==jpKey(J155())?'<button id="jp155">العودة إلى 155</button>':''}</div>
      <div style="font-size:16px;margin-bottom:10px">الحدّ المختار: <b style="color:var(--acc)">${esc(jLbl(thr))}</b> <span class="muted">— تُحسب الأوامر التي بلغته أو تجاوزته. اضغط أي عمود في المخطط لتغيير الحدّ.</span></div>
      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
       <div class="go" data-go="p155${src}" style="${tile};cursor:pointer" title="اضغط لفتح قائمة هذه الأوامر"><span style="font-size:15px">عدد الأوامر</span><b style="${big}">${m.n}</b><small class="muted" style="font-size:13px">من ${list.length} أمراً${est?` · منها ${est} بالقاعدتين التقديريتين`:''}</small></div>
@@ -2677,7 +2779,7 @@ function vDash(){
   if($('#pjcb')){ $('#pjcb').onclick=()=>{ S.pjD={}; S.pjCmp=1; pjCompare(); }; if(S.pjCmp) pjCompare(); }
   const baseCf=()=>{ const c={}; if(f.doff) c.office=[f.doff]; if(f.dcon) c.contractor=[f.dcon]; return c; };
   const go=(view,cf,xk)=>{ if(!tabOn(view)) return toast(TAB_NO); S.cf=Object.assign(baseCf(),cf||{}); S.xf=xk?{key:xk,label:XF[xk].label}:null; S.f.q=''; S.sort=null; S.view=view; shell(); window.scrollTo(0,0); };
-  document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ const g=el.dataset.go; g==='all'?go('orders'):g==='stalled'?go('stalled'):go('orders',{},g); }); jpDraw(); woPanel(list,go); mtPanel(f);
+  document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ const g=el.dataset.go; g==='all'?go('orders'):g==='stalled'?go('stalled'):go('orders',{},g); }); jpDraw(); woPanel(list,go); mtPanel(f); p154Panel(list,go);
   document.querySelectorAll('[data-own]').forEach(el=>el.onclick=()=>go('orders',{cur_owner:[el.dataset.own]},'open'));
   document.querySelectorAll('[data-eng]').forEach(el=>el.onclick=()=>{ if(!tabOn('orders')) return toast(TAB_NO); S.cf={}; const e=el.dataset.eng; S.xf={key:'qfmiss',label:XF.qfmiss.label}; S.f.q=''; S.sort=['since',-1]; S.view='orders'; if(e!=='(غير محدد)') S.cf.site_engineer=[e]; if(f.doff) S.cf.office=[f.doff]; shell(); });
   const AGEK={'لم ينتهِ موعده':'a0','1–7 أيام':'a1','8–30 يوماً':'a2','+30 يوماً':'late30'};

@@ -196,8 +196,8 @@ async function sync(manual) {
       tried.add(op.id); op.sending = 1; let rn = 0; RID = () => 'q' + S.dev.slice(0, 8) + '-' + op.id + '-' + String(op.at || '').replace(/\D/g, '') + '-' + (rn++);
       try { await runOp(op); await DB.qdel(op.id); S.Q = S.Q.filter(x => x.id !== op.id); sent++; nf = 0; RID = null; render(); }
       catch (e) { delete op.sending; RID = null;
-        // تعذّر الوصول: يُسجَّل السبب وعدد المحاولات على البند ويُنتقل لما بعده؛ فشلان متتاليان = لا شبكة فعلاً فيتوقف الإرسال
-        if (e.net) { op.nerr = e.message; op.tries = (op.tries || 0) + 1; stuck++; try { await DB.qput(op); } catch (x) {} if (++nf >= 2 || !navigator.onLine) throw e; render(); continue; }
+        // تعذّر الوصول: يُسجَّل السبب وعدد المحاولات على البند ويُنتقل لما بعده
+        if (e.net) { op.nerr = e.message; op.tries = (op.tries || 0) + 1; stuck++; try { await DB.qput(op); } catch (x) {} if (++nf >= 6 || !navigator.onLine) throw e; render(); continue; }   // المالك 16-12: بنود كثيرة عالقة (ملف سلامة 82 صفحة) — لا يتوقف الإرسال بعد تعثّرين بل يمضي لما بعدها؛ ستة متتالية = انقطاع فعلي
         op.err = e.message; failed++; await DB.qput(op); }
     }
     await pull(); duZones(); duWatch(); await loadProjects(); if (!S.noFull && (manual || !S.F || Date.now() - (S.F.got || 0) > 300000)) await pullFull(); S.msg = 'آخر مزامنة ' + now();
