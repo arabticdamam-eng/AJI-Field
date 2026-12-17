@@ -2654,9 +2654,22 @@ const PDC_PP=['تصريح لم يُقدَّم','بانتظار الجهة الخ
 const PDC_TY={'الإيصال':'إيصال','الإحلال':'إحلال','التعزيز':'تعزيز','الربط':'ربط'};
 const PDC_NOGO=['160','161','162','165','180'];   // صرف المواد وإرجاعها وطلب التصريح لا تعني أن العمل بدأ
 const code3=v=>(String(v==null?'':v).match(/\d{3}/)||[''])[0];
-// آخر إفادة من «ملاحظات» الإسنادات: كل إفادة تنتهي بتاريخ، فيؤخذ ما بعد التاريخ قبل الأخير حتى النهاية (الأرقام الهندية تُقرأ كالعربية)
-function pdcLastNote(t){ t=String(t==null?'':t).trim(); if(!t) return ''; const n=t.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))), M=[...n.matchAll(/\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}/g)];
-  if(M.length<2) return t; const m=M[M.length-2], r=t.slice(m.index+m[0].length).replace(/^[\s,،.\-–—]+/,'').trim(); return r||t; }
+// آخر إفادة من «ملاحظات» الإسنادات (المالك 17-12): تُحذف وسوم التلوين، وتُقسَّم الملاحظة عند كل سطر و«//» وكل تاريخ — التاريخ في آخر الإفادة
+// (كتابة المهندس) أو في أولها («📅 2026-09-28: …» من الجدول اليومي) — وتُؤخذ الإفادة ذات أحدث تاريخ (اللاحقة عند التساوي)؛ وإفادة بلا تاريخ
+// كُتبت بعدها تُعدّ أحدث منها. ملاحظة بلا أي تاريخ: آخر سطر. الأرقام الهندية تُقرأ كالعربية.
+const PDC_DRE=/\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}/g;
+const pdcIso=x=>{ let m=/^(\d{4})\D(\d{1,2})\D(\d{1,2})$/.exec(x), y, mo, d; if(m){ y=m[1]; mo=m[2]; d=m[3]; } else { m=/^(\d{1,2})\D(\d{1,2})\D(\d{4})$/.exec(x); if(!m) return ''; y=m[3]; mo=m[2]; d=m[1]; }
+  return +mo>=1&&+mo<=12&&+d>=1&&+d<=31?y+'-'+mo.padStart(2,'0')+'-'+d.padStart(2,'0'):''; };
+function pdcLastNote(t){ t=String(t==null?'':t).replace(/\[\/?(أحمر|أخضر|أزرق|برتقالي|بنفسجي)\]/g,''); const E=[];
+  t.split(/\r?\n|\/\//).forEach(seg=>{ const n=seg.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))); let pos=0, cur=null;
+    for(const m of n.matchAll(PDC_DRE)){ const d=pdcIso(m[0]); if(!d) continue; const end=m.index+m[0].length, before=seg.slice(pos,m.index), lead=/^[\s📅:،,.\-–—]*$/.test(before)||/^\s*:/.test(n.slice(end));
+      if(lead){ if(cur) E.push({tx:seg.slice(cur.s,m.index),d:cur.d}); else if(before.trim()) E.push({tx:before,d:''}); cur={s:m.index,d}; }
+      else { E.push({tx:seg.slice(cur?cur.s:pos,end),d:cur&&cur.d>d?cur.d:d}); cur=null; }
+      pos=end; }
+    if(cur) E.push({tx:seg.slice(cur.s),d:cur.d}); else if(seg.slice(pos).trim()) E.push({tx:seg.slice(pos),d:''}); });
+  const C=E.map((e,i)=>({i,d:e.d,tx:e.tx.replace(/📅/g,'').replace(/\s+/g,' ').replace(/^[\s:،,.\-–—|/]+|[\s،,\-–—|/]+$/g,'').trim()})).filter(e=>e.tx&&/[^\d\s\-\/.:]/.test(e.tx)||e.tx&&e.d);
+  if(!C.length) return ''; let w=null; C.forEach(e=>{ if(e.d&&(!w||e.d>=w.d)) w=e; }); if(!w) return C[C.length-1].tx;
+  const after=C.filter(e=>!e.d&&e.i>w.i); return (after.length?after[after.length-1]:w).tx; }
 const pdcAdd=(d,n)=>{ if(!/^\d{4}-\d{2}-\d{2}/.test(d||'')||!(+n>=0)||n==='') return ''; const x=new Date(String(d).slice(0,10)+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+ +n); return x.toISOString().slice(0,10); };
 function pdcRow(o,ST){ const J=S.B.journey||[], at=n=>n?J.find(x=>x.kind!=='سلة'&&x.name===n):null, ix=c=>{ const x=J.find(j=>j.kind==='إجراء'&&String(j.code)===c); return x?x.i:null; };
   const la=code3(o.last_action), lc=code3(o.last_action_con), sa=jAct(la,o), sc=jAct(lc,o), ss=at(o.cur_stage||o.stage);
