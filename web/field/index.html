@@ -67,7 +67,7 @@ const today = () => now().slice(0, 10), hm = () => now().slice(11, 16);
 // معرّف 'p:' = صورة في Supabase (حاوية pub)؛ غيره = Drive
 // ملفات السلامة في المخزن الخاص ('s:'): رابطها موقّع يأتي من الخادم (sfList) ويُحفظ هنا — المالك 13-11
 const SU = {}, suKeep = r => { ((r && r.files) || []).forEach(f => { if (/^s:/.test(f.id) && f.url) SU[f.id] = f.url; }); };
-const phUrl = (id, w) => SU[id] ? SU[id] : (id = (S.B && S.B.mv && S.B.mv[id]) || (S.B && S.B.fc && S.B.fc[id]) || id, /^p:/.test(id)) ? 'https://cnauqprdllsboiayfrgn.supabase.co/storage/v1/render/image/public/pub/' + String(id).slice(2).split('/').map(encodeURIComponent).join('/') + '?width=' + (w || 200) + '&resize=contain' : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 200);
+const phUrl = (id, w) => SU[id] ? SU[id] : (id = (S.B && S.B.mv && S.B.mv[id]) || (S.B && S.B.fc && S.B.fc[id]) || id, /^p:/.test(id)) ? 'https://cnauqprdllsboiayfrgn.supabase.co/storage/v1/object/public/pub/' + String(id).slice(2).split('/').map(encodeURIComponent).join('/') : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 200);
 
 // ---------- storage (IndexedDB): kv = settings and the downloaded data, q = work waiting to be sent ----------
 const DB = { db: null,

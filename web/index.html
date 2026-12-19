@@ -3071,7 +3071,7 @@ const FG={vio:{t:'المخالفات',kinds:['safety','quality']},mom:{t:'محا
 const SBP=p=>String(p).split('/').map(encodeURIComponent).join('/');
 // ملفات نُقلت من Drive: معرّف Drive ← مكانها في Supabase (الخريطة من boot)
 const mvId=id=>(S.B&&S.B.mv&&S.B.mv[id])||(S.B&&S.B.fc&&S.B.fc[id])||id;
-const phUrl=(id,w)=>(id=mvId(id),/^p:/.test(id))?'https:\/\/cnauqprdllsboiayfrgn.supabase.co\/storage\/v1\/render\/image\/public\/pub\/'+SBP(id.slice(2))+'?width='+(w||400)+'&resize=contain':'https:\/\/drive.google.com\/thumbnail?id='+encodeURIComponent(id)+'&sz=w'+(w||400);
+const phUrl=(id,w)=>(id=mvId(id),/^p:/.test(id))?'https:\/\/cnauqprdllsboiayfrgn.supabase.co\/storage\/v1\/object\/public\/pub\/'+SBP(id.slice(2)):'https:\/\/drive.google.com\/thumbnail?id='+encodeURIComponent(id)+'&sz=w'+(w||400);
 const phView=id=>(id=mvId(id),/^p:/.test(id))?'https:\/\/cnauqprdllsboiayfrgn.supabase.co\/storage\/v1\/object\/public\/pub\/'+SBP(id.slice(2)):'https:\/\/drive.google.com\/file\/d\/'+encodeURIComponent(id)+'\/view';
 const money=v=>(+v||0)?(+v).toLocaleString('en'):'';
 function fmCell(o,k){ const n=+(k==='vio'?o.vio_n:k==='mom'?o.mom_n:o.site_n)||0; return `<span class="fmb ${n?(k==='vio'?'fmv':k==='mom'?'fmm':'fms'):'fm0'}" data-fg="${k}" data-wo="${esc(o.key)}" title="${n?'فتح':'إضافة'} ${FG[k].t}">${n?(k==='vio'?'⚠️ ':k==='mom'?'📝 ':'📍 ')+n:'＋'}</span>`; }
