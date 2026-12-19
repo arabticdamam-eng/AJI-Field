@@ -847,7 +847,6 @@ function dupMsg(wo,type){ wo=String(wo||'').trim(); type=String(type||'').trim()
 const MU_MAX=50000;
 const isMU=o=>{ const c=+o.cost; return o.cost!==''&&o.cost!=null&&!isNaN(c)&&c>0&&c<=MU_MAX&&!isCancelled(o); };
 const XF = {
-  ct:{label:'مستهدفات الإقفال', fn:o=>!!(S.ctSet&&S.ctSet.has(o.key))},
   mu:{label:'عدادات (أقل من 50,000)', fn:o=>isMU(o)},
   stdir:{label:'مرحلة تحتاج تعديل ▲▼', fn:o=>!!stDir(o)},
   p155any:{label:'بلغت الحدّ المختار فما بعده (أيّ مصدر)', fn:o=>pThrBy(o,'any')}, p155con:{label:'بلغت الحدّ المختار فما بعده (المقاول)', fn:o=>pThrBy(o,'con')}, p155cons:{label:'بلغت الحدّ المختار فما بعده (الاستشاري)', fn:o=>pThrBy(o,'cons')}, p155st:{label:'بلغت الحدّ المختار فما بعده (الإفادة / المرحلة)', fn:o=>pThrBy(o,'st')},
@@ -2268,20 +2267,17 @@ function bulkEdit(list){
 // «مرفقات أمر العمل» عمود واحد يضم الجودة والسلامة والنماذج والمقايسة والتاسك والمرفقات (المالك 10-11)؛ الأعمدة المنفصلة تبقى في قائمة «الأعمدة» لمن يريدها
 const BASECOLS=['wo','type','office','district','contractor','assign_date','duration','due_date','left','site_engineer','notes','svc_ent','oracle','last_action','cur_stage','cur_owner','cur_owner2','since','wofiles','att_state','pdc_val','aji_val'];
 // ---- أعلى الإسنادات أشرطة قابلة للتوسيع (المالك 12-11): يبقى سطر واحد (البحث والعدد والأعمدة والتصدير والتراجع)،
-// ويُطوى ما سواه: مستهدفات الإقفال، الإحصاءات، الأدوات. يتذكر المتصفح ما فُتح منها. ----
+// ويُطوى ما سواه: الإحصاءات، الأدوات (أُزيلت «مستهدفات الإقفال» 19-12 بطلب المالك). يتذكر المتصفح ما فُتح منها. ----
 function gridFold(F){ const M=$('#main'), bar=M.querySelector('.bar'), kp=M.querySelector('.kpis'), hint=M.querySelector('.ghint'); if(!bar) return;
   const K='wo_fold_'+S.view, st=(()=>{ try{ return JSON.parse(localStorage.getItem(K)||'{}')||{}; }catch(e){ return {}; } })(), keep=['gcols','xls','gundo'];
-  const mk=(id,title)=>{ const d=document.createElement('details'); d.className='gfold'; d.id='gf_'+id; if(st[id]) d.open=true; d.innerHTML=`<summary>${title}</summary><div class="gfb"></div>`; d.addEventListener('toggle',()=>{ st[id]=d.open?1:0; try{ localStorage.setItem(K,JSON.stringify(st)); }catch(e){} if(id==='t'&&d.open) ctRender(); }); return d; };
+  const mk=(id,title)=>{ const d=document.createElement('details'); d.className='gfold'; d.id='gf_'+id; if(st[id]) d.open=true; d.innerHTML=`<summary>${title}</summary><div class="gfb"></div>`; d.addEventListener('toggle',()=>{ st[id]=d.open?1:0; try{ localStorage.setItem(K,JSON.stringify(st)); }catch(e){} }); return d; };
   const wrap=document.createElement('div'); wrap.id='gfolds'; bar.insertAdjacentElement('afterend',wrap);
-  if(F.targets){ const d=mk('t','🎯 مستهدفات الإقفال <span class="muted" id="gft_s"></span>'); d.querySelector('.gfb').id='ctbox'; wrap.appendChild(d); }
   if(kp){ const d=mk('k','📊 الإحصاءات <span class="muted">'+esc([...kp.querySelectorAll('.kpi')].map(x=>x.innerText.replace(/\s+/g,' ').trim()).slice(0,3).join(' · ').slice(0,90))+'</span>'); d.querySelector('.gfb').appendChild(kp); wrap.appendChild(d); }
   { const sd=bar.querySelector('#gsdir'), n=sd?(sd.textContent.match(/\((\d+)\)/)||[])[1]:'', d=mk('b','⚙ الأدوات'+(n&&n!=='0'?` <span class="pill p-w">${n} مرحلة تحتاج تعديل</span>`:'')), box=d.querySelector('.gfb'), tb=document.createElement('div'); tb.className='bar'; tb.style.marginBottom='4px';
     [...bar.querySelectorAll('button')].forEach(b=>{ if(!keep.includes(b.id)) tb.appendChild(b); }); box.appendChild(tb); if(hint){ hint.style.margin='0'; box.appendChild(hint); } if(tb.children.length||hint) wrap.appendChild(d); }
-  if(F.targets){ const t=$('#gf_t'); if(t.open) ctRender(); else if(S.ct) ctSummary(); }
 }
 function vOrders(){ const canAdd=S.B.admin||S.B.user.role==='قائد مكتب';
-  const CTX=['st_days','st_cal','late_days'];
-  const ATTX={fold:{targets:1}, migrate:c=>S.xf&&S.xf.key==='ct'?c.concat(CTX.filter(k=>!c.includes(k))):c, kpis:`<div class="kpis">${attKpi(S.orders)}${attPartKpi(S.orders)}</div>`, kf:{attno:{label:'لم يكتمل الإرفاق',fn:o=>!attOk(o.att_state)}, attpart:{label:'مرفق جزئي',fn:o=>attPart(o.att_state)}}};
+  const ATTX={fold:{}, kpis:`<div class="kpis">${attKpi(S.orders)}${attPartKpi(S.orders)}</div>`, kf:{attno:{label:'لم يكتمل الإرفاق',fn:o=>!attOk(o.att_state)}, attpart:{label:'مرفق جزئي',fn:o=>attPart(o.att_state)}}};
   sheet(S.orders, BASECOLS, canAdd&&!roView()?{...ATTX, draft:{ need:'رقم أمر العمل والنوع والمكتب',
     fields:['wo','type','office','district','contractor','group','assign_date','duration','due_date','desc','engineer','site_engineer','cost','po','notes','cur_owner','next_action','followup_date','stage','cur_stage'],
     ready:o=>!o._dup&&/^\d{6,12}$/.test(String(o.wo||'').trim())&&String(o.type||'').trim()&&String(o.office||'').trim(), noPaste:['wo'],
@@ -5647,15 +5643,13 @@ const olDaysK=o=>{ const d=String(o.last_action_con_date||'').slice(0,10); if(!/
 const olNameK=k=>k?actLbl(k):'بلا إجراء للمقاول في أولاب';
 const olName=k=>k?actLbl(k):'بلا إجراء مسجَّل في أولاب';
 const OL_C=['wo','type','office','contractor','eng','act','act_date','days','act_con','con_date','con_days','stage','due_date','district'], OL_L={con_date:'تاريخ آخر إجراء للمقاول',con_days:'أيام العمل منذ آخر إجراء للمقاول',wo:'أمر العمل',type:'النوع',office:'المكتب',contractor:'المقاول',eng:'المهندس',act:'آخر إجراء للاستشاري',act_date:'تاريخ آخر إجراء للاستشاري',days:'أيام العمل حتى اليوم',act_con:'آخر إجراء للمقاول',stage:'المرحلة في البرنامج',due_date:'تاريخ الانتهاء',district:'الحي'};
-// أعمدة قوائم «مستهدفات الإقفال» (المالك 12-11): مدة البقاء في المرحلة بأيام العمل والتقويم، وتاريخ الانتهاء بجانب أيام تأخير الأمر، والمهندس آخر عمود
-const CT_C=['wo','type','office','contractor','act','act_date','days','days_cal','act_con','con_date','con_days','assign_date','duration','due_date','late','stage','district','eng'];
-const CT_L={days:'مدة البقاء في المرحلة (يوم عمل)'}, olLbl=(k,cols)=>(cols===CT_C&&CT_L[k])||OL_L[k];
+const olLbl=k=>OL_L[k];
 Object.assign(OL_L,{days_cal:'مدة البقاء في المرحلة (يوم تقويمي)',assign_date:'تاريخ الإسناد',duration:'مدة الأمر (يوم عمل)',late:'أيام تأخير أمر العمل'});
 const olCal=o=>{ const d=String(o.last_action_date||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return ''; return Math.max(0,Math.round((Date.parse(S.B.today+'T00:00:00Z')-Date.parse(d+'T00:00:00Z'))/864e5)); };
 // أيام تأخير الأمر: أيام العمل من تاريخ الإسناد حتى اليوم ناقص مدة الأمر — يظهر إن تجاوز مدته فقط
 const olLate=o=>{ const a=String(o.assign_date||'').slice(0,10), du=Math.round(+o.duration); if(!/^\d{4}-\d{2}-\d{2}$/.test(a)||!(du>0)) return ''; const w=workDiff(a,S.B.today); return w===''||w-du<=0?'':w-du; };
 const olVal=(o,k)=>k==='days_cal'?olCal(o):k==='late'?olLate(o):k==='assign_date'?String(o.assign_date||'').slice(0,10):k==='duration'?(o.duration==null?'':o.duration):k==='wo'?o.wo+(o.ccode?'-'+o.ccode:''):k==='eng'?(o.site_engineer||o.engineer||''):k==='act'?olName(olKey(o)):k==='act_date'?String(o.last_action_date||'').slice(0,10):k==='days'?olDays(o):k==='act_con'?(o.last_action_con?actLbl(o.last_action_con):''):k==='con_date'?String(o.last_action_con_date||'').slice(0,10):k==='con_days'?olDaysK(o):k==='stage'?stLbl(o.cur_stage):(o[k]==null?'':o[k]);
-function olExport(L,title,cols){ exportCsv(L, cols||OL_C, { file:String(title||'أوامر').replace(/[\s\/]+/g,'_')+'_'+S.B.today, lbl:k=>olLbl(k,cols), val:olVal, src:()=>cols===CT_C?'مستهدفات الإقفال':'', clr:()=>['#0F4C81','#E3EEF8'] }); }
+function olExport(L,title,cols){ exportCsv(L, cols||OL_C, { file:String(title||'أوامر').replace(/[\s\/]+/g,'_')+'_'+S.B.today, lbl:k=>olLbl(k), val:olVal, src:()=>'', clr:()=>['#0F4C81','#E3EEF8'] }); }
 // قائمة الأوامر خلف أي رقم: تفصيلية وقابلة للتصدير (تُرسل لمدير المكتب)
 function olList(title,list,lim,cols,who){ const dK=who==='con'?olDaysK:olDays, pk=who==='con'?'con_days':'days', L=[...list].sort((a,b)=>(dK(b)||0)-(dK(a)||0)), C=cols?cols.filter(k=>k!=='type'&&k!=='district'&&k!=='stage'):who==='con'?['wo','office','contractor','eng','act_con','con_date','con_days','act','act_date','days','due_date']:['wo','office','contractor','eng','act','act_date','days','act_con','due_date'];
   modal(`<h3 style="margin-top:0">${esc(title)} <span class="muted" style="font-size:13px">(${L.length})</span></h3><div class="bar"><button id="ollx">⬇ تصدير Excel</button><span class="muted">الزمن بأيام العمل من تاريخ آخر إجراء ${who==='con'?'للمقاول':'للاستشاري'} في أولاب حتى اليوم</span></div>
@@ -6160,75 +6154,6 @@ function mlOpen(m){ const ro=m.status!=='مسودة', ms=MS.tok();
   if($('#mldr')) $('#mldr').onclick=async()=>{ try{ cur(); await save(); await MS.draft(m); toast('أُنشئت مسودة في Outlook — راجعها وأرسلها من هناك ثم سجّلها كمرسلة'); }catch(e){ E(e.message); } };
   if($('#mlgo')) $('#mlgo').onclick=async()=>{ cur(); if(!MS.rc(m.to).length) return E('اكتب بريد المرسل إليه'); if(!confirm('إرسال الرسالة الآن من بريدك إلى:\n'+m.to+(m.cc?'\nنسخة: '+m.cc:'')+'\n\nالموضوع: '+m.subject)) return; $('#mlgo').disabled=true;
     try{ await save(); await MS.send(m); await api('mailMark',S.tok,m.id,'أُرسل','','outlook'); toast('أُرسلت الرسالة'); closeModal(); S.ml=null; if(S.view==='mail') vMail(); }catch(e){ E(e.message); $('#mlgo').disabled=false; } };
-}
-// ============================================================================
-//  مستهدفات الإقفال (المالك 12-11): لقطة ثابتة يوم البداية لكل زوج «مرحلة ← مستهدف»، ثم المنجز والمتبقي والجديد والمتأخر
-//  ومتوسط البقاء والمقارنة بالأسبوع السابق — بالمكتب أو الكل أو المكاتب جنباً إلى جنب، وكل رقم يفتح قائمته القابلة للتصدير.
-// ============================================================================
-function ctSummary(){ const el=$('#gft_s'), D=S.ct; if(!el||!D) return; const u=new Set(); D.rows.forEach(p=>p.items.forEach(x=>u.add(x[0]))); el.textContent='· المتبقي '+u.size+' · أُنجز بالكامل '+(D.full||[]).length+(S.xf&&S.xf.key==='ct'?' · الجدول مفلتر':''); }
-async function ctRender(){ let M=$('#ctbox'); if(!M) return;
-  if(!S.ct){ M.innerHTML='<div class="loading">جارٍ حساب مستهدفات الإقفال…</div>'; try{ S.ct=await api('ctGet',S.tok,S.ctWho||''); }catch(e){ M=$('#ctbox'); if(M) M.innerHTML=`<div class="card err">${esc(e.message)}</div>`; return; } M=$('#ctbox'); if(!M) return; }
-  ctSummary();
-  const D=S.ct, C=D.cfg, U=S.ctU=S.ctU||{off:'',cmp:0,ed:0}, offs=D.offices||[], lbl=n=>stLbl(n);
-  const ofI=(p,of)=>p.items.filter(x=>!of||x[1]===of), cnt=(L,t)=>L.filter(x=>x[2]===t);
-  const row=(p,of)=>{ const L=ofI(p,of), d=cnt(L,'d'), r=L.filter(x=>x[2]!=='d'), n=L.filter(x=>x[5]===1), late=r.filter(x=>x[3]!==''&&x[3]>p.lim), dy=r.filter(x=>x[3]!==''), avg=dy.length?Math.round(dy.reduce((a,x)=>a+x[3],0)/dy.length*10)/10:'', tot=d.length+r.length, pv=D.prev?(D.prev.r[p.id+'|'+(of||'*')]||0):null;
-    return {p,of,tot,d,r,n,late,avg,pct:tot?Math.round(d.length/tot*100):0,diff:pv==null?null:r.length-pv,all:d.concat(r)}; };
-  // المالك 18-11 (تصحيح): كل أمر يُعدّ مرة واحدة في صف مرحلته الحالية؛ صف أخير «أُنجز بالكامل»؛ والإجمالي بلا تكرار فلا يتجاوز عدد الأوامر
-  const FULLT='أُنجز بالكامل', fullX=of=>{ const L=(D.full||[]).filter(x=>!of||x[1]===of); return {p:{id:'full',a:FULLT,b:'',lim:0},of:of||'',all:L,d:L,r:[],n:[],late:[],avg:'',tot:L.length,pct:100,diff:null}; }, ctX=(pid,of)=>pid==='full'?fullX(of):row(D.rows.find(x=>x.id===pid),of), ttl=p=>p.id==='full'?FULLT:lbl(p.a)+' ← '+lbl(p.b);
-  const uniq=of=>{ const u=new Set(); D.rows.forEach(p=>p.items.forEach(x=>{ if(!of||x[1]===of) u.add(x[0]); })); return u.size; }, outN=of=>Math.max(0,((D.tot||{})[of||'*']||0)-uniq(of)-fullX(of).tot);
-  const num=(x,k,c)=>{ const id=x.p.id+'|'+x.of+'|'+k; return x[k].length?`<a data-ct="${esc(id)}" style="cursor:pointer;font-weight:600;color:${c||'var(--acc)'};${S.ctSel===id&&S.xf&&S.xf.key==='ct'?'outline:2px solid var(--acc);border-radius:6px;padding:0 6px;background:var(--accbg)':''}">${x[k].length}</a><a data-ctx="${esc(id)}" class="ctx${U.cmp?' xs':''}" title="تصدير أوامر هذا الرقم إلى Excel">X</a>`:'0'; };
-  // لون لكل مكتب من عنوانه حتى صف الإجمالي (المالك 12-11)
-  const OFC={'الخبر':['#2F6FB3','#C9DFF5','#DCEBFA'],'الدمام':['#4B8B3B','#CFE7C4','#E3F2DC'],'القطيف':['#C27A0E','#F5D9B6','#FBE9D6']}, OFX=[['#5B3A8C','#DDD0EE','#EFE8F8'],['#0E7C86','#C5E6E8','#E0F2F3'],['#993C1D','#F2CFC2','#FAECE7']], ofc=o=>!o?['#5F5E5A','#DADADA','#ECECEC']:OFC[o]||OFX[Math.max(0,offs.indexOf(o))%OFX.length];
-  const arrow=x=>x.diff==null?'<span class="muted" title="تظهر المقارنة بعد أسبوع من أول لقطة">—</span>':x.diff===0?'<span class="muted">= بلا تغيير</span>':x.diff<0?`<span style="color:#3B6D11;font-weight:600">▼ ${-x.diff}</span>`:`<span style="color:#A32D2D;font-weight:600">▲ ${x.diff}</span>`;
-  const bar=x=>`<div class="whsb"><i style="width:${x.pct}%;background:${x.pct>=80?'#3B6D11':x.pct>=40?'#C27A0E':'#A32D2D'}"></i><span>${x.pct}%</span></div>`;
-  let tbl='';
-  const dup=uniq('')<D.rows.reduce((n,p)=>n+p.items.length,0);
-  if(U.cmp){ const OF=offs.concat(['']);
-    tbl=`<div class="tw"><table id="cttb" class="ctcmp"><thead><tr><th>المرحلة</th><th>المستهدف</th>${OF.map(o=>`<th style="text-align:center;background:${ofc(o)[0]};color:#fff">${o?esc(o):'الإجمالي'}<div style="font-weight:400;font-size:11px">المتبقي</div></th>`).join('')}</tr></thead><tbody>
-      ${D.rows.map(p=>`<tr><td>${esc(lbl(p.a))}</td><td>${esc(lbl(p.b))}${p.bad?' <span class="pill p-d" title="المرحلة أو المستهدف غير موجود في رحلة أمر العمل بهذا الاسم — افتح إعداد المستهدفات وأعد اختياره، وإلا فالأرقام غير صحيحة">⚠ غير موجود في الرحلة</span>':''}</td>${OF.map(o=>`<td style="background:${ofc(o)[2]};text-align:center">${num(row(p,o),'r','#A32D2D')}</td>`).join('')}</tr>`).join('')}
-      <tr><td colspan="2"><b>${FULLT}</b></td>${OF.map(o=>`<td style="background:${ofc(o)[2]};text-align:center">${num(fullX(o),'all','#3B6D11')}</td>`).join('')}</tr>
-      <tr style="font-weight:700"><td colspan="2">الإجمالي (كل أمر مرة واحدة)</td>${OF.map(o=>`<td style="background:${ofc(o)[1]};text-align:center">${uniq(o)+fullX(o).tot}</td>`).join('')}</tr>
-      <tr class="muted"><td colspan="2">خارج المستهدفات</td>${OF.map(o=>`<td style="text-align:center">${outN(o)}</td>`).join('')}</tr></tbody></table></div>`; }
-  else { const X=D.rows.map(p=>row(p,U.off)), FX=fullX(U.off), R=uniq(U.off), late=new Set(); X.forEach(x=>x.late.forEach(t=>late.add(t[0])));
-    tbl=`<div class="tw"><table id="cttb"><thead><tr><th>المرحلة</th><th>المستهدف</th><th title="الواقف الآن عند المرحلة أو بينها وبين المستهدف. ما خرج من المرحلة لا يُحسب فيها">المتبقي</th><th>المتأخر</th><th>متوسط البقاء (يوم عمل)</th><th>عن الأسبوع السابق</th></tr></thead><tbody>
-      ${X.map(x=>`<tr><td>${esc(lbl(x.p.a))}</td><td>${esc(lbl(x.p.b))}${x.p.bad?' <span class="pill p-d" title="المرحلة أو المستهدف غير موجود في رحلة أمر العمل بهذا الاسم">⚠ غير موجود في الرحلة</span>':''}</td><td>${num(x,'r','#A32D2D')}</td><td title="من المتبقي: تجاوز ${x.p.lim} يوم عمل في مرحلته">${num(x,'late','#A32D2D')}</td><td>${x.avg===''?'—':x.avg}</td><td>${arrow(x)}</td></tr>`).join('')}
-      <tr><td colspan="2"><b>${FULLT}</b> <span class="muted">— بلغ 300 أو تجاوز آخر مستهدف</span></td><td>${num(FX,'all','#3B6D11')}</td><td></td><td></td><td></td></tr>
-      <tr style="font-weight:600;background:var(--accbg)"><td colspan="2">الإجمالي (كل أمر مرة واحدة)</td><td>${R+FX.tot}</td><td>${late.size}</td><td></td><td></td></tr></tbody></table></div>
-      <div class="muted" style="margin-top:6px">المتبقي ${R} + أُنجز بالكامل ${FX.tot} = ${R+FX.tot} من ${((D.tot||{})[U.off||'*']||0)} أمراً. خارج المستهدفات: <b>${outN(U.off)}</b> — قبل أول مرحلة في الأزواج أو بلا إجراء في أولاب.${dup?' بعض الأزواج متداخلة فيظهر الأمر في أكثر من صف، والإجمالي يعدّه مرة واحدة.':''}</div>`; }
-  const ed=D.can&&U.ed?`<div class="card" style="margin-bottom:10px"><b>الأزواج</b>
-      <div class="tw" style="margin-top:8px"><table id="ctpt"><thead><tr><th>المرحلة</th><th>المستهدف</th><th>المتأخر بعد كم يوم عمل</th><th></th></tr></thead><tbody>${C.pairs.map((p,i)=>`<tr data-id="${esc(p.id)}"><td><select data-f="a">${D.stages.map(n=>`<option value="${esc(n)}" ${n===p.a?'selected':''}>${esc(lbl(n))}</option>`).join('')}</select></td><td><select data-f="b">${D.stages.map(n=>`<option value="${esc(n)}" ${n===p.b?'selected':''}>${esc(lbl(n))}</option>`).join('')}</select></td><td><input data-f="lim" type="number" min="0" max="365" value="${p.lim}" style="width:70px"></td><td><button data-ctd="${i}" style="color:var(--dan)">حذف</button></td></tr>`).join('')}</tbody></table></div>
-      <div class="bar" style="margin-top:8px"><button id="ctadd">+ زوج</button><button class="pri" id="ctsv">حفظ</button><span class="err" id="cterr"></span></div>
-      <div class="muted" style="margin-top:6px;line-height:1.8">موقع الأمر هو آخر إجراء في أولاب. يدخل السطر كل أمر واقف الآن عند المرحلة أو بينها وبين المستهدف فقط. ما خرج من المرحلة لا يُحسب فيها، وما أنهى المسار يُجمع في «أُنجز بالكامل».</div></div>`:'';
-  M.innerHTML=`<div class="bar" style="margin-bottom:8px"><span class="muted">كل الأوامر منذ بداية السجل حتى الآن (${esc(D.today)})</span><span class="sp"></span>
-      <button id="ctw0" class="${D.who?'':'pri'}">بآخر إجراء للاستشاري</button><button id="ctw1" class="${D.who?'pri':''}">بآخر إجراء للمقاول</button>${U.cmp?'':`<select id="ctof"><option value="">كل المكاتب</option>${offs.map(o=>`<option ${o===U.off?'selected':''}>${esc(o)}</option>`).join('')}</select>`}<button id="ctcmp" class="${U.cmp?'pri':''}">المكاتب جنباً إلى جنب</button><button id="ctxl">⬇ Excel</button><button id="ctpr">🖨 طباعة</button>${D.can?`<button id="cted" class="${U.ed?'pri':''}">⚙ الأزواج</button>`:''}<button id="ctrf" title="تحديث">⟳</button></div>
-    ${C.unk&&C.from<'2026-08-14'?`<div class="card muted" style="margin-bottom:8px">تاريخ البداية أقدم من سجل المراحل (يبدأ 14-08-2026): الواقف الآن في كل مرحلة محسوب كاملاً، أما ما غادر مرحلته قبل ذلك التاريخ فلا يظهر في «المنجز».</div>`:''}${ed}<div id="ctbody">${tbl}</div>
-    <div class="muted" style="margin-top:8px;line-height:1.8">الموقع بحسب آخر إجراء ${D.who?'للمقاول':'للاستشاري'} في أولاب. المتبقي: الواقف الآن عند المرحلة أو بينها وبين المستهدف، وكل أمر يُعدّ مرة واحدة في مرحلته الحالية. ما خرج من المرحلة لا يُحسب فيها. أُنجز بالكامل: بلغ 300 أو تجاوز آخر مستهدف. المتأخر ومتوسط البقاء: من تاريخ آخر إجراء في أولاب حتى اليوم. اضغط أي رقم ليُفلتر جدول الإسنادات على أوامره، واضغطه ثانية لإلغاء الفلتر.</div>`;
-  const re=async()=>{ S.ct=null; await ctRender(); };
-  $('#ctrf').onclick=re; if($('#ctw0')) $('#ctw0').onclick=()=>{ if(!D.who) return; S.ctWho=''; S.ct=null; if(S.xf&&S.xf.key==='ct'){ S.xf=null; S.ctSel=''; S.ctSet=null; } ctRender(); }; if($('#ctw1')) $('#ctw1').onclick=()=>{ if(D.who) return; S.ctWho='con'; S.ct=null; if(S.xf&&S.xf.key==='ct'){ S.xf=null; S.ctSel=''; S.ctSet=null; } ctRender(); }; $('#ctcmp').onclick=()=>{ U.cmp=U.cmp?0:1; ctRender(); }; if($('#ctof')) $('#ctof').onchange=e=>{ U.off=e.target.value; ctRender(); }; if($('#cted')) $('#cted').onclick=()=>{ U.ed=U.ed?0:1; ctRender(); };
-  const T2={all:'أُنجز بالكامل',d:'المنجز',r:'المتبقي',n:'دخل بعد البداية',late:'المتأخر'};
-  // الأيقونة الخضراء بجانب الرقم تصدّر أوامره مباشرة بملف الأعمدة الستة عشر (CT_C) دون فلترة الجدول
-  M.querySelectorAll('[data-ctx]').forEach(a=>a.onclick=e=>{ e.stopPropagation(); const [pid,of,k]=a.dataset.ctx.split('|'), x=ctX(pid,of), p=x.p, L=x[k].map(t=>byRef(t[0])).filter(Boolean); if(!L.length) return toast('لا أوامر ظاهرة لك في هذا الرقم');
-    L.sort((a,b)=>(olDays(b)||0)-(olDays(a)||0)); olExport(L,(pid==='full'?FULLT:T2[k]+' — '+lbl(p.a).replace(/^إجراء - |^مرحلة - /,'')+' ← '+lbl(p.b).replace(/^إجراء - |^مرحلة - /,''))+(of?' — '+of:''),CT_C); });
-  // الضغط على رقم يفلتر جدول الإسنادات على أوامره (الشارة ✕ فوق الجدول تلغيه)، ويُظهر أعمدة مدة البقاء وأيام التأخير
-  M.querySelectorAll('[data-ct]').forEach(a=>a.onclick=()=>{ const id=a.dataset.ct, [pid,of,k]=id.split('|'), x=ctX(pid,of), p=x.p;
-    if(S.ctSel===id&&S.xf&&S.xf.key==='ct'){ S.xf=null; S.ctSel=''; S.ctSet=null; } else { S.ctSel=id; S.ctSet=new Set(x[k].map(t=>t[0])); S.xf={key:'ct',label:(pid==='full'?FULLT:T2[k]+' — '+ttl(p))+(of?' — '+of:'')}; }
-    S.page=0; S.pos=null; S.stick=null; if(S.view==='orders') vOrders(); });
-  $('#ctpr').onclick=()=>{ let p=$('#prt'); if(!p){ p=document.createElement('div'); p.id='prt'; document.body.appendChild(p); } p.innerHTML=`<div class="pf" dir="rtl"><h3 style="margin:0 0 4px">مستهدفات الإقفال${U.off&&!U.cmp?' — '+esc(U.off):''}</h3><div style="margin-bottom:8px">كل الأوامر منذ بداية السجل حتى ${esc(D.today)}</div>${$('#ctbody').innerHTML}</div>`; window.print(); };
-  $('#ctxl').onclick=()=>{ if(U.cmp){ const OF=offs.concat(['']), K=['a','b'], LB={a:'المرحلة',b:'المستهدف'}, CLR={}; OF.forEach((o,i)=>{ const c='o'+i; K.push(c); LB[c]=(o||'الإجمالي')+' — المتبقي'; CLR[c]=[ofc(o)[0],ofc(o)[2]]; });
-      const L=D.rows.map(p=>{ const r={a:lbl(p.a),b:lbl(p.b)}; OF.forEach((o,i)=>{ r['o'+i]=row(p,o).r.length; }); return r; }), ex=(a,f)=>{ const r={a,b:''}; OF.forEach((o,i)=>{ r['o'+i]=f(o); }); L.push(r); };
-      ex(FULLT,o=>fullX(o).tot); ex('الإجمالي (كل أمر مرة واحدة)',o=>uniq(o)+fullX(o).tot); ex('خارج المستهدفات',o=>outN(o));
-      return exportCsv(L,K,{file:'مستهدفات_الإقفال_المكاتب_'+D.today,stk:'a',lbl:k=>LB[k],val:(o,k)=>o[k],src:()=>'مستهدفات الإقفال',clr:k=>CLR[k]||['#0F4C81','#E3EEF8']}); }
-    const o=U.off, L=[], late=new Set(); D.rows.forEach(p=>{ const x=row(p,o); x.late.forEach(t=>late.add(t[0])); L.push({a:lbl(p.a),b:lbl(p.b),of:o||'الكل',r:x.r.length,late:x.late.length,avg:x.avg,diff:x.diff==null?'':x.diff}); });
-    L.push({a:FULLT,b:'',of:o||'الكل',r:fullX(o).tot,late:'',avg:'',diff:''}); L.push({a:'الإجمالي (كل أمر مرة واحدة)',b:'',of:o||'الكل',r:uniq(o)+fullX(o).tot,late:late.size,avg:'',diff:''}); L.push({a:'خارج المستهدفات',b:'',of:o||'الكل',r:outN(o),late:'',avg:'',diff:''});
-    const K=['a','b','of','r','late','avg','diff'], LB={a:'المرحلة',b:'المستهدف',of:'المكتب',r:'العدد',late:'المتأخر',avg:'متوسط البقاء (يوم عمل)',diff:'فرق المتبقي عن الأسبوع السابق'};
-    exportCsv(L,K,{file:'مستهدفات_الإقفال_'+D.today,stk:'a',lbl:k=>LB[k],val:(o,k)=>o[k],src:()=>'مستهدفات الإقفال',clr:()=>['#0F4C81','#E3EEF8']}); };
-  if(!ed) return;
-  const read=()=>[...M.querySelectorAll('#ctpt tbody tr')].map(tr=>({id:tr.dataset.id||'',a:tr.querySelector('[data-f="a"]').value,b:tr.querySelector('[data-f="b"]').value,lim:tr.querySelector('[data-f="lim"]').value}));
-  const keep=()=>{ C.pairs=read(); };
-  $('#ctadd').onclick=()=>{ keep(); C.pairs.push({id:'',a:D.stages[0],b:D.stages[1]||D.stages[0],lim:5}); ctRender(); };
-  M.querySelectorAll('[data-ctd]').forEach(b=>b.onclick=()=>{ keep(); C.pairs.splice(+b.dataset.ctd,1); ctRender(); });
-  const save=async rs=>{ keep(); if(rs&&!confirm('إعادة أخذ اللقطة لكل الأزواج؟ يبدأ العدّ من جديد بحسب تاريخ البداية.')) return; try{ S.ct=await api('ctSave',S.tok,{from:C.from,to:C.to,pairs:C.pairs,resnap:rs?1:0}); toast(rs?'أُخذت لقطة جديدة':'حُفظت المستهدفات'); S.ctU.ed=0; ctRender(); }catch(e){ $('#cterr').textContent=e.message; } };
-  $('#ctsv').onclick=()=>save(false);
 }
 function vInbox(){
   if(!ibOk()) { $('#main').innerHTML='<div class="card muted">الوارد والتوزيع للمدير وقادة المكاتب.</div>'; return; }
