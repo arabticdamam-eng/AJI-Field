@@ -390,7 +390,7 @@ function ajiKeep() { try { if (S.api) localStorage.setItem('aji_api', S.api); if
 function menu(on) { document.body.classList.toggle('mopen', on === undefined ? !document.body.classList.contains('mopen') : !!on); }
 function drawer() { let d = $('#drw'); if (!d) { d = document.createElement('div'); d.id = 'drw'; document.body.appendChild(d); }
   const r = S.r, B = S.B || { orders: [], notices: [] }, on = (v, x) => r.v === v && (!x || x(r)) ? 'on' : '';
-  d.innerHTML = `<div class="scrim" id="mscr"></div><aside class="drw"><div class="dh"><div><b>AJI الميداني</b><small>${esc(me())}</small></div><button id="mcl">✕</button></div><div class="dn">
+  d.innerHTML = `<div class="scrim" id="mscr"></div><aside class="drw"><div class="dh"><div><b>AJI الميداني</b><small>${esc(me())}${B.emp ? ' · رقم وظيفي ' + esc(B.emp) : ''}</small></div><button id="mcl">✕</button></div><div class="dn">
     <div class="grp">عملي</div>
     <a data-go="home:o" class="${on('home', () => S.tab === 'o')}">📍 أوامري<span class="n">${B.orders.filter(o => !o.unit_of).length}</span></a>
     <a data-go="home:n" class="${on('home', () => S.tab === 'n')}">🔧 إشعارات الصيانة<span class="n">${B.notices.length}</span></a>
