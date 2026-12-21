@@ -47,8 +47,6 @@ td.last,th.last{background:var(--accbg);color:var(--acc2);position:sticky;left:0
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.card h3{margin:0 0 8px;font-size:15px;font-weight:500}
 .ch{position:relative;height:260px}
-.fk>h3{cursor:pointer;display:flex;align-items:center;gap:6px;user-select:none}.fk>h3:after{content:'▾';margin-inline-start:auto;color:var(--mut,#8A9BAE);font-size:13px}.fk.fold>h3:after{content:'◂'}.fk.fold>h3{margin:0}.fk.fold>*:not(h3){display:none!important}.grid>.fk.fold{align-self:start}
-div.fk:not(.card)>h3{margin:0 0 6px;font-size:15px;font-weight:500}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-start;justify-content:center;overflow:auto;z-index:20;padding:30px 10px}
 .box{background:var(--card);border-radius:14px;width:min(980px,100%);padding:18px}
 /* side panels: every window slides in from the right, the page stays visible behind it */
@@ -2755,7 +2753,7 @@ function pdcExportDlg(orders){ let TH=null;
 async function pdcTheirs(file){ await loadXlsx(); const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}), sn=wb.SheetNames.find(n=>String(n).trim()==='أوامر 154')||wb.SheetNames[0];
   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''}), h=(rows[0]||[]).map(x=>String(x).trim()), wi=h.indexOf('أمر العمل'), ci=h.indexOf('الاستشاري'), pi=h.indexOf('إجراء PDC');
   if(wi<0) throw new Error('لم يُعثر على عمود «أمر العمل» في ملف PDC');
-  const seen={}, L=[]; rows.slice(1).forEach(r=>{ if(r[wi]===''||!(ci<0||/ارابتك|أرابتك/.test(String(r[ci])))||!(pi<0||String(r[pi]).trim()===''||+r[pi]===154)) return; const w=String(r[wi]).trim(); if(!w||seen[w]) return; seen[w]=1; L.push({wo:w,c:wi===0&&h.length>=19?r:null}); }); return L; }
+  const seen={}, L=[]; rows.slice(1).forEach(r=>{ if(r[wi]===''||!(ci<0||/ارابتك|أرابتك/.test(String(r[ci])))||!(pi<0||String(r[pi]).trim()===''||+r[pi]===154)) return; const w=String(r[wi]).trim(); if(!w||seen[w]) return; seen[w]=1; L.push({wo:w,c:h.length-wi>=19?r.slice(wi):null}); }); return L; }   /* الخلايا من عمود «أمر العمل» فما بعده: ملفهم يبدأ به، وملفنا المصدَّر يسبقه عمود «المكتب» */
 function pdcDiff(TH,ours){ const theirs=new Set(TH.map(t=>t.wo)), a=[...ours].filter(w=>!theirs.has(w)), b=[...theirs].filter(w=>!ours.has(w)), byWo=w=>S.orders.filter(o=>String(o.wo)===w);
   const pos=w=>{ const L=byWo(w); if(!L.length) return 'غير موجود عندنا'; return L.map(o=>{ const c=laCode(o), x=c?(S.B.journey||[]).find(j=>j.kind==='إجراء'&&String(j.code)===c):null; return c?'آخر إجراء استشاري '+c+(x?' — '+jNm(x):''):(jStep(o)||'بلا إجراء'); }).join(' · '); };
   const lst=(t,ws,fn)=>`<details ${ws.length&&ws.length<=30?'open':''} style="margin-top:6px"><summary><b>${t}: ${ws.length}</b></summary>${ws.length?`<div style="max-height:180px;overflow:auto;font-size:12.5px;line-height:1.8">${ws.map(w=>`<div>${esc(w)}${fn?' <span class="muted">'+esc(fn(w))+'</span>':''}</div>`).join('')}</div>`:''}</details>`;
@@ -2766,21 +2764,31 @@ function pdcMerge(TH,R,ST,both){ const by={}; R.forEach(r=>{ const w=String(r.wo
   const X=TH.map(t=>{ if(by[t.wo]) return by[t.wo]; const L=S.orders.filter(o=>String(o.wo)===t.wo&&!o.unit_of), o=L.find(x=>laCode(x)==='154')||L[0];
     if(o){ const r=pdcRow(o,ST), c=laCode(o); if(c!=='154'){ r.proc=/^\d+$/.test(c)?+c:(c||jStep(o)||stLbl(o.cur_stage||o.stage||'')||''); r.out=1; } return r; }
     const c=t.c||[], NO='غير مسجل في برنامجنا';
-    return { wo:t.wo, cons:c[1]||PDC_CONS, contr:c[2]||'', type:c[3]||'', date:D(c[4]), val:c[5]===''||c[5]==null?'':c[5], proc:c[6]===''||c[6]==null?154:c[6], last:c[7]||'', dur:c[8]==null?'':c[8], perm:c[9]||'', ent:c[10]||'', cdel:c[11]||'', mat:c[12]||'', st:c[13]||'', sd:D(c[14]), pr:c[15]==null?'':c[15], ee:D(c[16]), rs:c[17]||'', nt:[String(c[18]==null?'':c[18]).trim(),NO].filter(Boolean).join(' — '), ext:1 }; });
+    return { office:'', wo:t.wo, cons:c[1]||PDC_CONS, contr:c[2]||'', type:c[3]||'', date:D(c[4]), val:c[5]===''||c[5]==null?'':c[5], proc:c[6]===''||c[6]==null?154:c[6], last:c[7]||'', dur:c[8]==null?'':c[8], perm:c[9]||'', ent:c[10]||'', cdel:c[11]||'', mat:c[12]||'', st:c[13]||'', sd:D(c[14]), pr:c[15]==null?'':c[15], ee:D(c[16]), rs:c[17]||'', nt:[String(c[18]==null?'':c[18]).trim(),NO].filter(Boolean).join(' — '), ext:1 }; });
   if(!both) return X; const th=new Set(TH.map(t=>t.wo)); return X.concat(R.filter(r=>!th.has(String(r.wo)))); }
 async function pdcXlsx(R){ const T=PDC_TPL, X=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
   const ser=d=>{ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||''); return m?Math.round((Date.UTC(+m[1],+m[2]-1,+m[3])-Date.UTC(1899,11,30))/864e5):null; };
-  const C='ABCDEFGHIJKLMNOPQRS', S0=[7,7,7,7,8,9,7,7,7,3,3,3,3,3,4,3,4,3,3], DT=[4,14,16]; const OUT={3:10,7:10,4:11,8:11,9:12};   /* صف الأمر الخارج من 154: الأنماط نفسها بتعبئة برتقالية فاتحة */
+  const C='ABCDEFGHIJKLMNOPQRST', S0=[7,7,7,7,7,8,9,7,7,7,3,3,3,3,3,4,3,4,3,3], DT=[5,15,17];   /* المالك 21-12: عمود «المكتب» أول الأعمدة من اليمين، فتنزاح أعمدة قالب PDC عموداً واحداً */
+  const nx=L=>String.fromCharCode(L.charCodeAt(0)+1), shR=t=>t.replace(/\b([A-S])(\d+)\b/g,(m,L,n)=>nx(L)+n); const OUT={3:10,7:10,4:11,8:11,9:12};   /* صف الأمر الخارج من 154: الأنماط نفسها بتعبئة برتقالية فاتحة */
   const sty=T.parts['xl/styles.xml'].replace('<fills count="5">','<fills count="6">').replace('</fills>','<fill><patternFill patternType="solid"><fgColor rgb="FFF8CBAD"/></patternFill></fill></fills>').replace('<cellXfs count="10">','<cellXfs count="13">').replace('</cellXfs>','<xf numFmtId="0" fontId="3" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="164" fontId="3" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="4" fontId="3" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>');
-  const row=(r,n)=>{ const v=[/^\d+$/.test(String(r.wo))?+r.wo:r.wo,r.cons,r.contr,r.type,r.date,r.val,r.proc,r.last,r.dur,r.perm,r.ent,r.cdel,r.mat,r.st,r.sd,r.pr,r.ee,r.rs,r.nt];
-    return `<row r="${n}" spans="1:19" x14ac:dyDescent="0.25">`+v.map((x,i)=>{ const ref=C[i]+n, s=r.out?OUT[S0[i]]:S0[i]; if(DT.includes(i)){ const q=ser(x); return q==null?`<c r="${ref}" s="${s}"/>`:`<c r="${ref}" s="${s}"><v>${q}</v></c>`; }
+  const row=(r,n)=>{ const v=[r.office||'',/^\d+$/.test(String(r.wo))?+r.wo:r.wo,r.cons,r.contr,r.type,r.date,r.val,r.proc,r.last,r.dur,r.perm,r.ent,r.cdel,r.mat,r.st,r.sd,r.pr,r.ee,r.rs,r.nt];
+    return `<row r="${n}" spans="1:20" x14ac:dyDescent="0.25">`+v.map((x,i)=>{ const ref=C[i]+n, s=r.out?OUT[S0[i]]:S0[i]; if(DT.includes(i)){ const q=ser(x); return q==null?`<c r="${ref}" s="${s}"/>`:`<c r="${ref}" s="${s}"><v>${q}</v></c>`; }
       if(x===''||x==null) return `<c r="${ref}" s="${s}"/>`; if(typeof x==='number'&&isFinite(x)) return `<c r="${ref}" s="${s}"><v>${x}</v></c>`; return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(x)}</t></is></c>`; }).join('')+'</row>'; };
-  const sheet=T.head.replace('{DIM}','A1:S'+(R.length+1))+T.hdr+R.map((r,i)=>row(r,i+2)).join('')+T.tail, now=new Date().toISOString().replace(/\.\d+Z$/,'Z');
-  const parts=Object.assign({},T.parts,{'xl/styles.xml':sty,'xl/worksheets/sheet1.xml':sheet,'docProps/core.xml':T.parts['docProps/core.xml'].replace('{DATES}',`<dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified>`)});
+  const head=T.head.replace('{DIM}','A1:T'+(R.length+1)).replace('xSplit="2"','xSplit="3"').replace('topLeftCell="C2"','topLeftCell="D2"').replace('activeCell="C2" sqref="C2"','activeCell="D2" sqref="D2"')
+    .replace(/<cols>([\s\S]*?)<\/cols>/,(m,c)=>'<cols><col min="1" max="1" width="11" customWidth="1"/>'+c.replace(/min="(\d+)" max="(\d+)"/g,(x,a,b)=>'min="'+(+a+1)+'" max="'+(+b+1)+'"')+'</cols>');
+  const hdr=T.hdr.replace('spans="1:19"','spans="1:20"').replace(/<c r="([A-S])1"/g,(m,L)=>'<c r="'+nx(L)+'1"').replace(/(<row [^>]*>)/,'$1<c r="A1" s="5" t="inlineStr"><is><t>المكتب</t></is></c>');
+  const tail=T.tail.replace(/sqref="([^"]*)"/g,(m,q)=>'sqref="'+shR(q)+'"'), wbx=T.parts['xl/workbook.xml'].replace('$A$1:$S$1770','$A$1:$T$1770');
+  if(head.indexOf('xSplit="3"')<0||hdr.indexOf('<c r="T1"')<0||hdr.indexOf('<c r="A1" s="5"')<0||tail.indexOf('sqref="K2:K4770"')<0) throw new Error('قالب ملف PDC تغيّر: تعذّرت إضافة عمود المكتب');
+  const sheet=head+hdr+R.map((r,i)=>row(r,i+2)).join('')+tail, now=new Date().toISOString().replace(/\.\d+Z$/,'Z');
+  const parts=Object.assign({},T.parts,{'xl/styles.xml':sty,'xl/workbook.xml':wbx,'xl/worksheets/sheet1.xml':sheet,'docProps/core.xml':T.parts['docProps/core.xml'].replace('{DATES}',`<dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified>`)});
   const blob=await xuZip(parts), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='الطلبات_المتاخرة_تحت_اجراء_154_ارابتك_'+S.B.today+'.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
 function vDash(){
   if(!window.Chart){ $('#main').innerHTML='<div class="loading">جارٍ تحميل الرسوم البيانية…</div>'; setTimeout(()=>{ if(S.view==='dash') vDash(); },800); return; }
   charts.forEach(c=>c.destroy()); charts=[];
+  // المالك 21-12: كل قسم في اللوحة سطر واحد يُطوى ويُفتح كاللوحات الثلاث (مفتوح افتراضياً، ويُحفظ على الجهاز)، وعند فتحه تُعاد قياسات مخططاته
+  const dsOpen=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem('wo_pan_ds_'+k)!=='0'; localStorage.setItem('wo_pan_ds_'+k,v?'1':'0'); }catch(e){} return true; };
+  const dsec=(k,title,inner,sub)=>`<div class="card" style="margin-top:10px"><details data-ds="${k}" ${dsOpen(k)?'open':''}><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px"><b style="font-size:17px">${title}</b><span class="muted" style="font-size:12.5px">${sub||''}</span><span class="sp"></span><span class="muted">▾</span></summary><div style="margin-top:10px">${inner}</div></details></div>`;
+  const dsBind=root=>root.querySelectorAll('details[data-ds]').forEach(d=>{ d.ontoggle=()=>{ dsOpen(d.dataset.ds,d.open); if(d.open) setTimeout(()=>charts.forEach(c=>{ try{ c.resize(); }catch(e){} }),0); }; });
   const f=S.f; if(f.dcon) f.dcon=cnOf(f.dcon); const cons=conNames(S.orders.filter(o=>!f.doff||o.office===f.doff)); if(f.dcon&&!cons.includes(f.dcon)) f.dcon='';
   const list=S.orders.filter(o=>(!f.doff||o.office===f.doff)&&(!f.dcon||cnOf(o.contractor)===f.dcon)), open=list.filter(o=>o.open);
   const cnt=(arr,k)=>arr.reduce((m,o)=>{const v=typeof k==='function'?k(o):o[k]; if(v) m[v]=(m[v]||0)+1; return m;},{});
@@ -2788,31 +2796,28 @@ function vDash(){
   const age={'لم ينتهِ موعده':ex.filter(o=>o.left>=0||o.left==='').length,'1–7 أيام':ex.filter(o=>o.left<0&&o.left>=-7).length,'8–30 يوماً':ex.filter(o=>o.left<-7&&o.left>=-30).length,'+30 يوماً':late30};
   const sel=(k,lbl,opts)=>`<select id="${k}"><option value="">${lbl}</option>${opts.map(o=>`<option value="${esc(o)}" ${f[k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`;   // المقاول: القيمة والمعروض الاسم المختصر، والفلترة تشمل كل صيغه المحفوظة
   const own={}; open.filter(o=>o.cur_owner).forEach(o=>{const x=own[o.cur_owner]||(own[o.cur_owner]={n:0,d:0}); x.n++; x.d+=o.cur_since?days(S.B.today,o.cur_since):0;});
-  $('#main').innerHTML=`<div class="bar">${S.B.user.offices.length>1?sel('doff','كل المكاتب',uniq('office')):''}${sel('dcon','كل المقاولين',cons)}<span class="sp"></span><span class="muted">اضغط على أي رقم أو عمود أو شريحة لفتح الأوامر · اليوم ${S.B.today}</span><button id="dfall" title="طي كل أجزاء اللوحة (يُحفظ على جهازك)">طي الكل</button><button id="dfnone">فتح الكل</button><button id="xall">تصدير إكسل موحّد</button></div>
-   <div class="fk" data-fk="kpi"><h3>المؤشرات</h3><div class="kpis"><div class="kpi go" data-go="all">إجمالي الأوامر<b>${list.length}</b></div><div class="kpi go" data-go="open">مفتوحة<b>${open.length}</b></div><div class="kpi go" data-go="late30">متأخرة +30 يوماً (قبل 211)<b class="late">${late30}</b></div>
+  $('#main').innerHTML=`<div class="bar">${S.B.user.offices.length>1?sel('doff','كل المكاتب',uniq('office')):''}${sel('dcon','كل المقاولين',cons)}<span class="sp"></span><span class="muted">اضغط على أي رقم أو عمود أو شريحة لفتح الأوامر · اليوم ${S.B.today}</span><button id="dfall" title="طي كل أقسام اللوحة (يُحفظ على جهازك)">طي الكل</button><button id="dfnone">فتح الكل</button><button id="xall">تصدير إكسل موحّد</button></div>
+   ${dsec('kpi','المؤشرات',`<div class="kpis"><div class="kpi go" data-go="all">إجمالي الأوامر<b>${list.length}</b></div><div class="kpi go" data-go="open">مفتوحة<b>${open.length}</b></div><div class="kpi go" data-go="late30">متأخرة +30 يوماً (قبل 211)<b class="late">${late30}</b></div>
    ${(()=>{ const n=list.filter(isDup).length; return n?`<div class="kpi go" data-go="dup" title="نفس الرقم بنفس النوع أكثر من مرة">أوامر مكررة<b class="late">${n}</b></div>`:''; })()}${(()=>{ const mu=list.filter(isMU); if(!mu.length) return ''; const v=mu.reduce((s,o)=>s+(+o.cost||0),0);
      return `<div class="kpi go" data-go="mu" title="الأوامر التي يعدّها التقرير الشهري في صف Metering Unit: تكلفتها أكبر من صفر وأقل من 50,000، وغير ملغاة">عدادات (أقل من 50,000)<b>${mu.length}</b>${canCost()?`<small class="muted">${gFmt(v)} ريال</small>`:''}</div>`; })()}<div class="kpi go" data-go="stdir" title="الإفادة / المرحلة تختلف عن الإجراء الأكثر تقدماً في أولاب">مرحلة تحتاج تعديل ▲▼<b>${list.filter(o=>stDir(o)).length}</b></div><div class="kpi go" data-go="stalled" title="دون ما وصل الإجراء 155 أو ما بعده">متعثرات PDC<b>${list.filter(isStalled).length}</b></div><div class="kpi go" data-go="qfmiss">منفّذة بلا ملف جودة<b class="late">${list.filter(qfMissing).length}</b></div><div class="kpi go" data-go="qfwait">بانتظار مراجعة الجودة<b>${list.filter(o=>o.qf_status==='بانتظار الجودة').length}</b></div><div class="kpi go" data-go="confirmed">مؤكد بلا مستخلص<b>${list.filter(o=>/مؤكد/.test(o.oracle)).length}</b></div>
    ${LA6.map(c=>{ const L=list.filter(o=>laCode(o)===c), x=(S.B.journey||[]).find(j=>String(j.code)===c), v=L.reduce((a,o)=>a+(+o.cost||0),0); XF['la'+c]={label:'آخر إجراء استشاري '+c+(x?' — '+jNm(x):''),fn:o=>laCode(o)===c};
      return `<div class="kpi go" data-go="la${c}" title="الأوامر الواقفة الآن عند هذا الإجراء (آخر إجراء استشاري)">${c}${x?' · '+esc(jNm(x)):''}<b>${L.length}</b>${canCost()&&L.length?`<small class="muted">${gFmt(v)} ريال</small>`:''}</div>`; }).join('')}</div>
-   ${canMoney()?'<div id="dmoney" class="kpis" style="margin-top:8px"><div class="kpi muted">جارٍ حساب القيم المالية من التقرير الشهري…</div></div>':''}</div>
+   ${canMoney()?'<div id="dmoney" class="kpis" style="margin-top:8px"><div class="kpi muted">جارٍ حساب القيم المالية من التقرير الشهري…</div></div>':''}`)}
    ${J155()?'<div class="card" id="wopan" style="margin-top:10px"></div>':''}${tabOn('maint')?'<div class="card" id="mtpan" style="margin-top:10px"></div>':''}
    ${J155()?'<div class="card" id="jpsec" style="margin-top:10px"></div>':''}<div class="card" id="p154pan" style="margin-top:10px"></div>
    ${pjSup()&&pjList().length>1?`<div class="card" style="margin-top:10px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b>مقارنة المشاريع</b><span class="sp"></span><button id="pjcb">${S.pjCmp?'تحديث':'عرض المقارنة'}</button></div><div id="pjcmp" class="muted">أرقام كل مشروع جنباً إلى جنب مع الإجمالي.</div></div>`:''}
-   <div class="grid">
-    <div class="card fk" data-fk="g1"><h3>الأوامر حسب المرحلة</h3><div class="ch" style="height:320px"><canvas id="g1"></canvas></div></div>
-    <div class="card fk" data-fk="g2"><h3>التأخير عن تاريخ الانتهاء (${ex.length} أمراً لم تصل 211)</h3><div class="ch"><canvas id="g2"></canvas></div></div>
-    <div class="card fk" data-fk="g3"><h3>التأخير بالنِّسب</h3><div class="ch"><canvas id="g3"></canvas></div></div>
-    <div class="card fk" data-fk="g4"><h3>توزيع الأوامر على المكاتب</h3><div class="ch"><canvas id="g4"></canvas></div></div>
-    <div class="card fk" data-fk="g5"><h3>المسار المالي حتى الصرف (أولاب)</h3><div class="ch"><canvas id="g5"></canvas></div></div>
-    <div class="card fk" data-fk="g6"><h3>المتأخر +30 يوماً حسب المقاول</h3><div class="ch"><canvas id="g6"></canvas></div></div>
-    <div class="card fk" data-fk="g7"><h3>أسباب التعثر (PDC)</h3><div class="ch"><canvas id="g7"></canvas></div></div>
-    <div class="card fk" data-fk="qfe" style="grid-column:1/-1"><h3>ملفات الجودة حسب المهندس <span class="muted" style="font-size:12px">(التأخير يُحسب من تاريخ وصول الأمر لمرحلة «تم التنفيذ»)</span></h3>${qfEngTable(list)}</div><div class="card fk" data-fk="own"><h3>عند من تقف الأوامر الآن</h3>${Object.keys(own).length?`<div class="tw" style="max-height:260px"><table><thead><tr><th>المسؤول</th><th>أوامر مفتوحة</th><th>متوسط الأيام عنده</th></tr></thead><tbody>${Object.entries(own).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<tr class="go" data-own="${esc(k)}"><td>${esc(k)}</td><td>${x.n}</td><td>${Math.round(x.d/x.n)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">يمتلئ بعد بدء تسجيل المسؤول لكل مرحلة.</div>'}</div>
-   </div>`;
+   ${dsec('charts','مخططات أوامر العمل',`<div class="grid">
+    <div class="card"><h3>الأوامر حسب المرحلة</h3><div class="ch" style="height:320px"><canvas id="g1"></canvas></div></div>
+    <div class="card"><h3>التأخير عن تاريخ الانتهاء (${ex.length} أمراً لم تصل 211)</h3><div class="ch"><canvas id="g2"></canvas></div></div>
+    <div class="card"><h3>التأخير بالنِّسب</h3><div class="ch"><canvas id="g3"></canvas></div></div>
+    <div class="card"><h3>توزيع الأوامر على المكاتب</h3><div class="ch"><canvas id="g4"></canvas></div></div>
+    <div class="card"><h3>المسار المالي حتى الصرف (أولاب)</h3><div class="ch"><canvas id="g5"></canvas></div></div>
+    <div class="card"><h3>المتأخر +30 يوماً حسب المقاول</h3><div class="ch"><canvas id="g6"></canvas></div></div>
+    <div class="card"><h3>أسباب التعثر (PDC)</h3><div class="ch"><canvas id="g7"></canvas></div></div>
+    <div class="card" style="grid-column:1/-1"><h3>ملفات الجودة حسب المهندس <span class="muted" style="font-size:12px">(التأخير يُحسب من تاريخ وصول الأمر لمرحلة «تم التنفيذ»)</span></h3>${qfEngTable(list)}</div><div class="card"><h3>عند من تقف الأوامر الآن</h3>${Object.keys(own).length?`<div class="tw" style="max-height:260px"><table><thead><tr><th>المسؤول</th><th>أوامر مفتوحة</th><th>متوسط الأيام عنده</th></tr></thead><tbody>${Object.entries(own).sort((a,b)=>b[1].n-a[1].n).map(([k,x])=>`<tr class="go" data-own="${esc(k)}"><td>${esc(k)}</td><td>${x.n}</td><td>${Math.round(x.d/x.n)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="muted">يمتلئ بعد بدء تسجيل المسؤول لكل مرحلة.</div>'}</div>
+   </div>`,list.length+' أمراً')}`;
   ['doff','dcon'].forEach(k=>{ if($('#'+k)) $('#'+k).onchange=e=>{f[k]=e.target.value; vDash();}; }); if($('#xall')) $('#xall').onclick=()=>exportUnified();
-  // المالك 21-12: كل جزء في اللوحة يُطوى من عنوانه (يبقى العنوان وحده)، ويُحفظ على الجهاز لكل مستخدم؛ والتصدير لا يتأثر بالطي
-  { const fk=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem('wo_pan_dc_'+k)==='1'; localStorage.setItem('wo_pan_dc_'+k,v?'1':'0'); }catch(e){} return false; };
-    document.querySelectorAll('#main .fk').forEach(c=>{ const k=c.dataset.fk, h=c.querySelector(':scope > h3'); if(!h) return; c.classList.toggle('fold',fk(k)); h.title='اضغط للطي أو الفتح'; h.onclick=()=>{ const on=!c.classList.contains('fold'); c.classList.toggle('fold',on); fk(k,on); }; });
-    const all=on=>{ document.querySelectorAll('#main .fk').forEach(c=>fk(c.dataset.fk,on)); ['wopan','mtpan','jpsec','p154pan'].forEach(id=>{ try{ localStorage.setItem('wo_pan_'+id,on?'0':'1'); }catch(e){} }); vDash(); };
+  dsBind($('#main')); { const all=on=>{ ['kpi','charts','mt','pm'].forEach(k=>dsOpen(k,!on)); ['wopan','mtpan','jpsec','p154pan'].forEach(id=>{ try{ localStorage.setItem('wo_pan_'+id,on?'0':'1'); }catch(e){} }); vDash(); };
     if($('#dfall')) $('#dfall').onclick=()=>all(true); if($('#dfnone')) $('#dfnone').onclick=()=>all(false); }
   // قسم «تقدّم الأوامر في الرحلة»: مخطط بكل إجراءات الرحلة (كل عمود = ما بلغه أو تجاوزه)، الضغط على عمود يجعله الحدّ، وثلاث أيقونات كبيرة للعدد والقيمتين
   // المالك 16-12: القسم يُطوى مثل اللوحتين فوقه (مفتوح افتراضياً، ويُحفظ على الجهاز)، والمخطط لا يُرسم وهو مطوي
@@ -2879,7 +2884,7 @@ function vDash(){
     const toM=cf=>{ if(!tabOn('maint')) return toast(TAB_NO); S.gst=S.gst||{}; S.gst.maint={cf:Object.assign(f.doff?{office:[f.doff]}:{},cf||{}),sort:['date',-1],xf:null,f:{q:''}}; S.view='maint'; shell(); window.scrollTo(0,0); };
     const months=[...new Set(M.map(x=>(x.date||'').slice(0,7)).filter(m=>/^20\d\d-\d\d$/.test(m)))].sort(), byM=fn=>months.map(m=>fn(M.filter(x=>(x.date||'').slice(0,7)===m)));
     const CH=[['safety','السلامة'],['supervision','الإشراف'],['exec_p','ص التنفيذ'],['cert','ش الإنجاز'],['quality','الجودة'],['attach','الإرفاق'],['inv_status','الفاتورة']];
-    mbox.innerHTML=`<h3 style="margin:22px 0 8px">الصيانة والطوارئ${f.doff?' — '+esc(f.doff):''}</h3>
+    mbox.innerHTML=dsec('mt','الصيانة والطوارئ'+(f.doff?' — '+esc(f.doff):''),`
      <div class="kpis"><div class="kpi go" data-mg="all">الإشعارات<b>${M.length}</b></div><div class="kpi go" data-mg="طوارئ">طوارئ<b>${M.filter(x=>x.work_type==='طوارئ').length}</b></div><div class="kpi go" data-mg="مجدول">مجدول<b>${M.filter(x=>x.work_type==='مجدول').length}</b></div>
       <div class="kpi go" data-ms="تم التنفيذ">تم التنفيذ<b>${done.length}</b></div><div class="kpi go" data-ms="open">لم يُنفّذ / جارٍ<b class="${n('لم يتم التنفيذ')+n('جار التنفيذ')?'late':''}">${n('لم يتم التنفيذ')+n('جار التنفيذ')}</b></div><div class="kpi go" data-ms="ملغي">ملغي<b>${n('ملغي')}</b></div>
       <div class="kpi">فواتير أرابتك (ريال)<b>${Math.round(M.reduce((s,x)=>s+num(x.inv_aji),0)).toLocaleString('ar')}</b></div><div class="kpi">فواتير المقاول (ريال)<b>${Math.round(M.reduce((s,x)=>s+num(x.inv_con),0)).toLocaleString('ar')}</b></div></div>
@@ -2890,7 +2895,7 @@ function vDash(){
       <div class="card"><h3>أكثر المقاولين إشعارات</h3><div class="ch"><canvas id="m4"></canvas></div></div>
       <div class="card"><h3>اكتمال المتابعة للإشعارات المنفذة (%) <span class="muted" style="font-size:12px">من ${done.length} إشعاراً</span></h3><div class="ch"><canvas id="m5"></canvas></div></div>
       <div class="card"><h3>فواتير أرابتك حسب الشهر (ريال)</h3><div class="ch"><canvas id="m6"></canvas></div></div>
-     </div>`;
+     </div>`,M.length+' إشعاراً'); dsBind(mbox);
     mbox.querySelectorAll('[data-mg]').forEach(el=>el.onclick=()=>toM(el.dataset.mg==='all'?{}:{work_type:[el.dataset.mg]}));
     mbox.querySelectorAll('[data-ms]').forEach(el=>el.onclick=()=>toM({status:el.dataset.ms==='open'?['لم يتم التنفيذ','جار التنفيذ']:[el.dataset.ms]}));
     CLK.m2=l=>toM({status:[l==='(بدون حالة)'?'':l]}); CLK.m3=l=>toM({office:[l]}); CLK.m4=l=>toM({contractor:[l]});
@@ -2909,9 +2914,9 @@ function vDash(){
     const H=R.headers, all=R.L||(R.L=R.rows.map(x=>{ const o={}; H.forEach((k,i)=>o[k]=x[i]); return o; })); const woOff={}; S.orders.forEach(o=>woOff[o.wo]=o.office); const P=all.filter(x=>!f.doff||woOff[x.wo]===f.doff);
     const ST=['لم يتم التقديم على تصريح','بانتظار السداد','قيد التنسيق والاعتماد','تم صدور التصريح','تم الرفض','ملغي'], n=st=>P.filter(x=>x.status===st).length, exp=P.filter(x=>x.status==='تم صدور التصريح'&&x.end_date&&x.end_date<S.B.today&&x.cert!=='تم').length;
     const pbox=document.createElement('div'); pbox.id='pdash'; $('#main').appendChild(pbox);
-    pbox.innerHTML=`<h3 style="margin:22px 0 8px">التصاريح${f.doff?' — '+esc(f.doff):''}</h3>
+    pbox.innerHTML=dsec('pm','التصاريح'+(f.doff?' — '+esc(f.doff):''),`
      <div class="kpis"><div class="kpi go" data-pg="">الطلبات<b>${P.length}</b></div><div class="kpi go" data-pg="لم يتم التقديم على تصريح">لم يتم التقديم<b>${n('لم يتم التقديم على تصريح')}</b></div><div class="kpi go" data-pg="قيد التنسيق والاعتماد">قيد التنسيق والاعتماد<b>${n('قيد التنسيق والاعتماد')}</b></div><div class="kpi go" data-pg="بانتظار السداد">بانتظار السداد<b>${n('بانتظار السداد')}</b></div><div class="kpi go" data-pg="تم صدور التصريح">صدر التصريح<b>${n('تم صدور التصريح')}</b></div><div class="kpi">شهادة إتمام الأعمال<b>${P.filter(x=>x.cert==='تم').length}</b></div><div class="kpi">منتهية بلا شهادة<b class="${exp?'late':''}">${exp}</b></div></div>
-     <div class="grid"><div class="card"><h3>طلبات التصاريح حسب الحالة</h3><div class="ch"><canvas id="p1"></canvas></div></div><div class="card"><h3>حسب المقاول</h3><div class="ch"><canvas id="p2"></canvas></div></div></div>`;
+     <div class="grid"><div class="card"><h3>طلبات التصاريح حسب الحالة</h3><div class="ch"><canvas id="p1"></canvas></div></div><div class="card"><h3>حسب المقاول</h3><div class="ch"><canvas id="p2"></canvas></div></div></div>`,P.length+' طلباً'); dsBind(pbox);
     document.querySelectorAll('[data-pg]').forEach(el=>el.onclick=()=>{ S.gst=S.gst||{}; S.gst.permits={cf:el.dataset.pg?{status:[el.dataset.pg]}:{},sort:['end_date',-1],xf:null,f:{q:''}}; S.view='permits'; shell(); window.scrollTo(0,0); });
     const goPm=cf=>{ if(!tabOn('permits')) return toast(TAB_NO); S.gst=S.gst||{}; S.gst.permits={cf,sort:['end_date',-1],xf:null,f:{q:''}}; S.view='permits'; shell(); window.scrollTo(0,0); };
     CLK.p1=l=>goPm({status:[l]}); CLK.p2=l=>goPm({contractor:[l]});
