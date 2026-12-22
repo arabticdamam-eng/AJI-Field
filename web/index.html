@@ -2693,13 +2693,19 @@ let PDC_ST=null;
 async function pdcStartsGet(){ if(PDC_ST&&PDC_ST.t>Date.now()-600000) return PDC_ST.m; let m={}; try{ m=await api('pdcStarts',S.tok)||{}; }catch(e){} PDC_ST={t:Date.now(),m}; return m; }
 function p154Panel(list,go){ const box=$('#p154pan'); if(!box) return; const all=list.filter(o=>laCode(o)==='154');
   const F=S.p154=S.p154||{of:'',c:'',ref:S.B.today,s:'',q:'',m:'',lim:100};
+  // المالك 22-12: فلتر بلصق أرقام الأوامر — تُعرض الملصوقة وحدها بترتيب اللصق ولو خرجت من 154، وتُحفظ القائمة على الجهاز حتى «إلغاء»
+  if(!F.pl){ F.pl=[]; try{ const a=JSON.parse(localStorage.getItem('wo_p154_pl')||'[]'); if(Array.isArray(a)) F.pl=a.map(String); }catch(e){} }
+  const plSet=a=>{ F.pl=a; F.m=''; F.lim=100; try{ localStorage.setItem('wo_p154_pl',JSON.stringify(a)); }catch(e){} };
+  const plGet=()=>{ const P=S.orders.filter(o=>!o.unit_of), by={}; P.forEach(o=>{ const w=String(o.wo); (by[w]=by[w]||[]).push(o); }); const src=[], miss=[];
+    F.pl.forEach(w=>{ const L=by[w]; if(!L) return miss.push(w); src.push(L.find(o=>laCode(o)==='154')||L[0]); }); return {src,miss}; };
   const money=canCost(), mfmt=x=>(x/1e6).toFixed(2), f0=x=>Math.round(x).toLocaleString('en-US');
   box.innerHTML=panHead('p154pan','أوامر 154 — متابعة PDC',all.length+' أمراً'+(money?' · '+gFmt(all.reduce((a,o)=>a+(+o.cost||0),0))+' ريال':''));
   const draw=async()=>{ const b=$('#p154panb'); if(!b) return; if(!b.innerHTML) b.innerHTML='<div class="loading">جارٍ التجهيز…</div>';
-    const ST=await pdcStartsGet(), R=all.map(o=>pdcDerive(pdcRow(o,ST),F.ref||S.B.today));
-    const cs=conNames(all.filter(o=>!F.of||o.office===F.of)); if(F.c&&!cs.includes(F.c)) F.c='';
+    const PL=F.pl.length?plGet():null, src=PL?PL.src:all;
+    const ST=await pdcStartsGet(), R=src.map(o=>{ const r=pdcDerive(pdcRow(o,ST),F.ref||S.B.today); if(laCode(o)!=='154'){ r.out=1; const c=laCode(o); r.cur=c||jStep(o)||stLbl(o.cur_stage||o.stage||'')||'بلا إجراء'; } return r; });
+    const cs=conNames(src.filter(o=>!F.of||o.office===F.of)); if(F.c&&!cs.includes(F.c)) F.c='';
     const base=R.filter(r=>(!F.of||r.office===F.of)&&(!F.c||cnOf(r.o.contractor)===F.c)), t=pdcStat(base);
-    const ofs=[...new Set(all.map(o=>o.office).filter(Boolean))].sort();
+    const ofs=[...new Set(src.map(o=>o.office).filter(Boolean))].sort();
     const sel=(id,lbl,opts,v,show)=>`<select id="${id}"><option value="">${lbl}</option>${opts.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(show?show(x):x)}</option>`).join('')}</select>`;
     const k=(v,l,c)=>`<div style="background:var(--accbg);border-radius:10px;padding:8px 10px"><small class="muted" style="display:block">${l}</small><b style="font-size:22px;color:${c||'inherit'}">${v}</b></div>`;
     const mons=[...new Set(base.map(r=>r.m).filter(Boolean))].sort();
@@ -2708,14 +2714,14 @@ function p154Panel(list,go){ const box=$('#p154pan'); if(!box) return; const all
         ${li('مشاكل تصاريح',s.pp,'#D98E04')}${li('تعثر المقاول',s.cd,'#D98E04')}${li('لم يستلم المواد',s.nm,'#D98E04')}${li('بدأ العمل',s.sg)}${li('تجاوز الانتهاء',s.lt,'#B23A48')}${li('متوسط الإنجاز',s.av==null?'—':s.av.toFixed(0)+'%')}
         <div style="background:var(--line);border-radius:4px;height:7px;margin-top:4px;overflow:hidden"><div style="height:100%;width:${s.n?100*s.pb/s.n:0}%;background:#B23A48"></div></div><small class="muted">متعثر: ${s.pb} من ${s.n}</small></div>`; };
     let L=base.filter(r=>(!F.m||r.m===F.m)&&(!F.s||r.s===F.s)&&(!F.q||(r.wo+' '+r.contr+' '+(r.rs||'')+' '+(r.nt||'')).includes(F.q)));   /* المالك 22-12: البحث يشمل سبب التعثر والملاحظات */
-    L.sort((x,y)=>PDC_SO[x.s]-PDC_SO[y.s]||y.late-x.late||x.date.localeCompare(y.date));
+    if(!PL) L.sort((x,y)=>PDC_SO[x.s]-PDC_SO[y.s]||y.late-x.late||x.date.localeCompare(y.date));
     const badge=s=>`<span style="background:${PDC_BC[s]};color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap">${s}</span>`;
-    b.innerHTML=`<div class="bar" style="margin:0 0 10px;flex-wrap:wrap;gap:6px">${ofs.length>1?sel('p4of','كل المكاتب',ofs,F.of):''}${sel('p4c','كل المقاولين',cs,F.c)}<label class="muted" style="display:flex;align-items:center;gap:4px">تاريخ المرجع <input type="date" id="p4ref" value="${esc(F.ref||S.B.today)}"></label><span class="sp"></span><button id="p4xl" class="pri">ملف PDC 154</button></div>
+    b.innerHTML=`<div class="bar" style="margin:0 0 10px;flex-wrap:wrap;gap:6px">${ofs.length>1?sel('p4of','كل المكاتب',ofs,F.of):''}${sel('p4c','كل المقاولين',cs,F.c)}<label class="muted" style="display:flex;align-items:center;gap:4px">تاريخ المرجع <input type="date" id="p4ref" value="${esc(F.ref||S.B.today)}"></label><span class="sp"></span><button id="p4pl" title="لصق أرقام أوامر لعرضها وحدها ولو خرجت من 154">📋 لصق أرقام أوامر</button><button id="p4xl" class="pri">ملف PDC 154</button></div>${PL?`<div class="card" style="background:var(--accbg);margin:0 0 10px;padding:8px 12px;line-height:1.9"><b>فلتر الأرقام الملصوقة: ${F.pl.length} رقماً</b> — عند 154: <b>${PL.src.filter(o=>laCode(o)==='154').length}</b> · خارج 154: <b>${PL.src.filter(o=>laCode(o)!=='154').length}</b> · غير مسجل عندنا: <b>${PL.miss.length}</b> <a class="go" id="p4ple">تعديل</a> · <a class="go" id="p4plx">إلغاء الفلتر</a>${PL.miss.length?`<div class="muted" style="font-size:12.5px;max-height:60px;overflow:auto">غير المسجل: ${esc(PL.miss.join(' '))}</div>`:''}<div class="muted" style="font-size:12.5px">المؤشرات والأشهر والجدول والتصدير على الأوامر الملصوقة وحدها، بترتيب اللصق. الصف الملوّن أمر خرج من 154.</div></div>`:''}
      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px">${k(f0(t.n),'أوامر 154')}${money?k(mfmt(t.v)+' م','القيمة (ريال)'):''}${k(f0(t.pb),'أوامر متعثرة','#B23A48')}${k(f0(t.pp),'مشاكل تصاريح (الجهات الخدمية)','#D98E04')}${k(f0(t.cd),'تعثر المقاول (مشاريع أخرى)','#D98E04')}${k(f0(t.nm),'لم يستلم المواد','#D98E04')}${k(f0(t.lt),'تجاوزت الانتهاء المتوقع','#B23A48')}${k(f0(t.sg),'بدأ العمل','#0C7C59')}${k(t.av==null?'—':t.av.toFixed(0)+'%','متوسط الإنجاز')}</div>
      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${mons.map(mcard).join('')}</div>
      <div class="bar" style="margin:12px 0 6px;flex-wrap:wrap;gap:6px"><b>أوامر العمل (${L.length})${F.m?' – '+(P154_MN[+F.m.slice(5)-1]||F.m)+' <a class="go" id="p4mc">إلغاء فلتر الشهر</a>':''}</b><span class="sp"></span><input id="p4q" type="search" placeholder="🔍 الأمر أو المقاول أو السبب أو الملاحظة" value="${esc(F.q)}" style="max-width:260px"><select id="p4s"><option value="">كل الحالات</option>${Object.keys(PDC_SO).map(s=>`<option ${F.s===s?'selected':''}>${s}</option>`).join('')}</select></div>
      <div style="overflow:auto;max-height:520px"><table class="jt" style="width:100%"><tr><th>أمر العمل</th><th>المكتب</th><th>الشهر</th><th>النوع</th><th>المقاول</th><th>الحالة</th><th>الإنجاز</th><th>الانتهاء المتوقع</th>${money?'<th>القيمة</th>':''}<th style="min-width:170px">${esc(LBL.munib_reason)}</th><th style="min-width:240px">${esc(LBL.notes)}</th></tr>
-      ${L.slice(0,F.lim).map((r,i)=>`<tr data-p4i="${R.indexOf(r)}" style="cursor:pointer"><td><b>${esc(r.wo)}</b></td><td>${esc(r.office)}</td><td>${P154_MN[+r.m.slice(5)-1]||''}</td><td>${esc(r.type)}</td><td>${esc(r.contr)}</td><td>${badge(r.s)}</td><td>${r.pr}%</td><td>${r.ee||'—'}${r.late>0?` <small style="color:#B23A48">(+${r.late} يوم)</small>`:''}</td>${money?`<td>${f0(r.val)}</td>`:''}${[r.rs,r.nt].map(x=>`<td title="${esc(x||'')}"><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.5;max-width:340px">${esc(x||'')}</div></td>`).join('')}</tr>`).join('')||'<tr><td colspan="11" class="muted">لا توجد أوامر مطابقة</td></tr>'}</table></div>
+      ${L.slice(0,F.lim).map((r,i)=>`<tr data-p4i="${R.indexOf(r)}" style="cursor:pointer${r.out?';background:#FCE4D6':''}"><td><b>${esc(r.wo)}</b>${r.out?`<br><small style="color:#B23A48">خارج 154: ${esc(String(r.cur))}</small>`:''}</td><td>${esc(r.office)}</td><td>${P154_MN[+r.m.slice(5)-1]||''}</td><td>${esc(r.type)}</td><td>${esc(r.contr)}</td><td>${badge(r.s)}</td><td>${r.pr}%</td><td>${r.ee||'—'}${r.late>0?` <small style="color:#B23A48">(+${r.late} يوم)</small>`:''}</td>${money?`<td>${f0(r.val)}</td>`:''}${[r.rs,r.nt].map(x=>`<td title="${esc(x||'')}"><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.5;max-width:340px">${esc(x||'')}</div></td>`).join('')}</tr>`).join('')||'<tr><td colspan="11" class="muted">لا توجد أوامر مطابقة</td></tr>'}</table></div>
      ${L.length>F.lim?`<div style="text-align:center;margin-top:6px"><button id="p4more">عرض المزيد (${L.length-F.lim})</button></div>`:''}
      <div class="muted" style="font-size:12px;margin-top:6px">الأوامر الواقفة الآن عند آخر إجراء استشاري 154. الحالة بقواعد لوحة PDC: متعثر = مشكلة تصريح أو تعثر مقاول أو لم يستلم المواد أو تجاوز الانتهاء المتوقع. التصريح من صفحة التصاريح، والجهة الخدمية من الإسنادات، وتعثر المقاول وأسبابه من المتعثرات، والمواد من رحلة أمر العمل، وبدء العمل ونسبته من المرحلة، وتاريخ البدء من الجدول اليومي، والملاحظة آخر إفادة في ملاحظات الإسنادات.</div>`;
     const re=()=>draw();
@@ -2724,7 +2730,11 @@ function p154Panel(list,go){ const box=$('#p154pan'); if(!box) return; const all
     on('p4s','onchange',e=>{ F.s=e.target.value; F.lim=100; re(); }); on('p4q','onchange',e=>{ F.q=e.target.value.trim(); F.lim=100; re(); }); on('p4mc','onclick',()=>{ F.m=''; re(); }); on('p4more','onclick',()=>{ F.lim+=200; re(); });
     b.querySelectorAll('[data-p4m]').forEach(el=>el.onclick=()=>{ F.m=F.m===el.dataset.p4m?'':el.dataset.p4m; re(); });
     b.querySelectorAll('[data-p4i]').forEach(tr=>tr.onclick=()=>pdcCard(R[+tr.dataset.p4i]));
-    on('p4xl','onclick',()=>pdcExportDlg(base.map(r=>r.o)));
+    on('p4xl','onclick',()=>pdcExportDlg(base.map(r=>r.o),!!PL));
+    const plDlg=()=>{ modal(`<h3 style="margin-top:0">لصق أرقام أوامر العمل</h3><div class="muted" style="margin-bottom:6px">الصق الأرقام كما نسختها، رقم في كل سطر أو مفصولة بمسافة أو فاصلة. يُعرض ما لصقته وحده، ولو لم يكن عند الإجراء 154.</div><textarea id="p4plt" rows="10" style="width:100%;direction:ltr">${esc(F.pl.join('\n'))}</textarea><div class="bar" style="margin-top:8px"><span class="muted" id="p4pln"></span><span class="sp"></span><button id="p4plc">إلغاء الفلتر</button><button class="pri" id="p4plk">تطبيق</button></div>`);
+      const ta=$('#p4plt'), nums=()=>[...new Set((ta.value.match(/\d{6,}/g)||[]))], cnt=()=>{ $('#p4pln').textContent=nums().length+' رقماً'; }; ta.oninput=cnt; cnt(); ta.focus();
+      $('#p4plk').onclick=()=>{ plSet(nums()); closeModal(); re(); }; $('#p4plc').onclick=()=>{ plSet([]); closeModal(); re(); }; };
+    on('p4pl','onclick',plDlg); on('p4ple','onclick',plDlg); on('p4plx','onclick',()=>{ plSet([]); re(); });
  };
   const d=$('#p154pand'); d.ontoggle=()=>{ panOpen('p154pan',d.open); if(d.open) setTimeout(draw,0); }; if(d.open) setTimeout(draw,0); }
 function pdcCard(r){ const rs=[]; if(r.pp) rs.push('مشكلة تصريح: '+r.perm+(r.ent?' – '+r.ent:'')); if(r.cd) rs.push('تعثر تنفيذي من المقاول'); if(r.nm) rs.push('لم يستلم المواد'); if(r.late>0) rs.push('تجاوز تاريخ الانتهاء المتوقع بـ '+r.late+' يوم'); if(r.rs) rs.push('السبب: '+r.rs);
@@ -2735,17 +2745,17 @@ function pdcCard(r){ const rs=[]; if(r.pp) rs.push('مشكلة تصريح: '+r.p
    <div class="bar" style="margin-top:10px"><span class="sp"></span><button id="p4open">فتح أمر العمل</button></div>`);
   const b=$('#p4open'); if(b) b.onclick=()=>{ closeModal(); openOrder(r.o.key); }; }
 // ---- ملف PDC 154: نفس ملفهم (الورقتان والتنسيق والقوائم المنسدلة والتجميد)، صفوف أرابتك فقط من بياناتنا ----
-function pdcExportDlg(orders){ let TH=null;
-  modal(`<h3>ملف PDC 154</h3><div style="line-height:1.9">يُصدَّر ${orders.length} أمراً (الأوامر الواقفة الآن عند الإجراء 154${S.p154&&(S.p154.of||S.p154.c)?' بالفلتر المختار':''}) بتنسيق ملف PDC «أوامر 154» نفسه.</div>
+function pdcExportDlg(orders,pasted){ let TH=null;
+  modal(`<h3>ملف PDC 154</h3><div style="line-height:1.9">يُصدَّر ${orders.length} أمراً (${pasted?'الأوامر الملصوقة أرقامها، وما خرج منها من 154 يُكتب بإجرائه الحالي ويُلوَّن صفه':'الأوامر الواقفة الآن عند الإجراء 154'}${S.p154&&(S.p154.of||S.p154.c)?' بالفلتر المختار':''}) بتنسيق ملف PDC «أوامر 154» نفسه.</div>
    <label style="display:block;margin-top:8px"><b>إرفاق آخر ملف من PDC</b> <span class="muted">(اختياري — للمقارنة ولتصدير أوامر قائمتهم، ولا يُحفظ ولا يغيّر الملف)</span><input type="file" id="p4cmp" accept=".xlsx,.xls" style="display:block;margin-top:4px"></label>
    <div id="p4diff" style="margin-top:8px"></div><div id="p4mode" style="margin-top:8px;line-height:2" hidden></div><div class="bar" style="margin-top:10px"><span class="err" id="p4err"></span><span class="sp"></span><button class="pri" id="p4go">تصدير</button></div>`);
   const ours=new Set(orders.map(o=>String(o.wo)));
   $('#p4cmp').onchange=async()=>{ const fi=$('#p4cmp').files[0]; TH=null; $('#p4err').textContent=''; $('#p4diff').innerHTML=''; $('#p4mode').hidden=true; if(!fi) return;
     try{ TH=await pdcTheirs(fi); $('#p4diff').innerHTML=pdcDiff(TH,ours); const nb=TH.length+[...ours].filter(w=>!TH.some(t=>t.wo===w)).length;
-      $('#p4mode').innerHTML='<b>ما يُصدَّر</b>'+[['ours','قائمتنا — أوامر 154 الحالية ('+orders.length+')'],['theirs','قائمتهم — بترتيب ملفهم، وإن خرج الأمر من 154 ('+TH.length+')'],['both','الاثنتان معاً ('+nb+')']].map((x,i)=>`<label style="display:block"><input type="radio" name="p4md" value="${x[0]}" ${i?'':'checked'}> ${esc(x[1])}</label>`).join('')+'<div class="muted" style="font-size:12.5px">الأمر الخارج من 154 يُكتب بإجرائه الحالي ويُلوَّن صفه، وما ليس مسجلاً عندنا يبقى ببياناتهم مع ملاحظة.</div>'; $('#p4mode').hidden=false; }
+      $('#p4mode').innerHTML='<b>ما يُصدَّر</b>'+[['ours',''+(pasted?'قائمتنا — الأوامر الملصوقة':'قائمتنا — أوامر 154 الحالية')+' ('+orders.length+')'],['theirs','قائمتهم — بترتيب ملفهم، وإن خرج الأمر من 154 ('+TH.length+')'],['both','الاثنتان معاً ('+nb+')']].map((x,i)=>`<label style="display:block"><input type="radio" name="p4md" value="${x[0]}" ${i?'':'checked'}> ${esc(x[1])}</label>`).join('')+'<div class="muted" style="font-size:12.5px">الأمر الخارج من 154 يُكتب بإجرائه الحالي ويُلوَّن صفه، وما ليس مسجلاً عندنا يبقى ببياناتهم مع ملاحظة.</div>'; $('#p4mode').hidden=false; }
     catch(e){ $('#p4err').textContent=e.message; } };
   $('#p4go').onclick=async()=>{ const btn=$('#p4go'); btn.disabled=true; $('#p4err').textContent='';
-    try{ const ST=await pdcStartsGet(), R=orders.map(o=>pdcRow(o,ST)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.wo).localeCompare(String(b.wo)));
+    try{ const ST=await pdcStartsGet(), R0=orders.map(o=>pdcOut(pdcRow(o,ST),o)), R=pasted?R0:R0.sort((a,b)=>a.date.localeCompare(b.date)||String(a.wo).localeCompare(String(b.wo)));
       const md=TH?((document.querySelector('input[name=p4md]:checked')||{}).value||'ours'):'ours', X=md==='ours'?R:pdcMerge(TH,R,ST,md==='both');
       await pdcXlsx(X); toast('تم تصدير ملف PDC 154 ('+X.length+' أمراً)'); }
     catch(e){ $('#p4err').textContent=e.message; } btn.disabled=false; }; }
@@ -2759,10 +2769,12 @@ function pdcDiff(TH,ours){ const theirs=new Set(TH.map(t=>t.wo)), a=[...ours].fi
   const lst=(t,ws,fn)=>`<details ${ws.length&&ws.length<=30?'open':''} style="margin-top:6px"><summary><b>${t}: ${ws.length}</b></summary>${ws.length?`<div style="max-height:180px;overflow:auto;font-size:12.5px;line-height:1.8">${ws.map(w=>`<div>${esc(w)}${fn?' <span class="muted">'+esc(fn(w))+'</span>':''}</div>`).join('')}</div>`:''}</details>`;
   return `<div class="card" style="background:var(--accbg)"><b>بيان الفرق</b> <span class="muted">— قائمتهم ${theirs.size} · عندنا ${ours.size}</span>${lst('عندنا وليست عندهم',a)}${lst('عندهم وليست عندنا',b,pos)}</div>`; }
 // صفوف قائمتهم بترتيب ملفهم: من بياناتنا إن وُجد الأمر (out: خرج من 154 فيُكتب إجراؤه الحالي)، وإلا خلاياهم كما وردت (ext)؛ both يُلحق ما عندنا وليس عندهم
+// الأمر الذي ليس عند 154 يُكتب بإجرائه الحالي ويُعلَّم (يُلوَّن صفه في الملف والجدول)
+function pdcOut(r,o){ const c=laCode(o); if(c!=='154'){ r.proc=/^\d+$/.test(c)?+c:(c||jStep(o)||stLbl(o.cur_stage||o.stage||'')||''); r.out=1; } return r; }
 function pdcMerge(TH,R,ST,both){ const by={}; R.forEach(r=>{ const w=String(r.wo); if(!by[w]) by[w]=r; });
   const D=v=>typeof v==='number'&&isFinite(v)?new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5).toISOString().slice(0,10):pdcIso(String(v==null?'':v).trim());
   const X=TH.map(t=>{ if(by[t.wo]) return by[t.wo]; const L=S.orders.filter(o=>String(o.wo)===t.wo&&!o.unit_of), o=L.find(x=>laCode(x)==='154')||L[0];
-    if(o){ const r=pdcRow(o,ST), c=laCode(o); if(c!=='154'){ r.proc=/^\d+$/.test(c)?+c:(c||jStep(o)||stLbl(o.cur_stage||o.stage||'')||''); r.out=1; } return r; }
+    if(o) return pdcOut(pdcRow(o,ST),o);
     const c=t.c||[], NO='غير مسجل في برنامجنا';
     return { office:'', wo:t.wo, cons:c[1]||PDC_CONS, contr:c[2]||'', type:c[3]||'', date:D(c[4]), val:c[5]===''||c[5]==null?'':c[5], proc:c[6]===''||c[6]==null?154:c[6], last:c[7]||'', dur:c[8]==null?'':c[8], perm:c[9]||'', ent:c[10]||'', cdel:c[11]||'', mat:c[12]||'', st:c[13]||'', sd:D(c[14]), pr:c[15]==null?'':c[15], ee:D(c[16]), rs:c[17]||'', nt:[String(c[18]==null?'':c[18]).trim(),NO].filter(Boolean).join(' — '), ext:1 }; });
   if(!both) return X; const th=new Set(TH.map(t=>t.wo)); return X.concat(R.filter(r=>!th.has(String(r.wo)))); }
