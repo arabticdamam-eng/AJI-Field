@@ -2815,8 +2815,9 @@ function vDash(){
    ${LA6.map(c=>{ const L=list.filter(o=>laCode(o)===c), x=(S.B.journey||[]).find(j=>String(j.code)===c), v=L.reduce((a,o)=>a+(+o.cost||0),0); XF['la'+c]={label:'آخر إجراء استشاري '+c+(x?' — '+jNm(x):''),fn:o=>laCode(o)===c};
      return `<div class="kpi go" data-go="la${c}" title="الأوامر الواقفة الآن عند هذا الإجراء (آخر إجراء استشاري)">${c}${x?' · '+esc(jNm(x)):''}<b>${L.length}</b>${canCost()&&L.length?`<small class="muted">${gFmt(v)} ريال</small>`:''}</div>`; }).join('')}</div>
    ${canMoney()?'<div id="dmoney" class="kpis" style="margin-top:8px"><div class="kpi muted">جارٍ حساب القيم المالية من التقرير الشهري…</div></div>':''}`)}
+   <div class="card" id="p154pan" style="margin-top:10px"></div>
    ${J155()?'<div class="card" id="wopan" style="margin-top:10px"></div>':''}${tabOn('maint')?'<div class="card" id="mtpan" style="margin-top:10px"></div>':''}
-   ${J155()?'<div class="card" id="jpsec" style="margin-top:10px"></div>':''}<div class="card" id="p154pan" style="margin-top:10px"></div>
+   ${J155()?'<div class="card" id="jpsec" style="margin-top:10px"></div>':''}
    ${pjSup()&&pjList().length>1?`<div class="card" style="margin-top:10px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b>مقارنة المشاريع</b><span class="sp"></span><button id="pjcb">${S.pjCmp?'تحديث':'عرض المقارنة'}</button></div><div id="pjcmp" class="muted">أرقام كل مشروع جنباً إلى جنب مع الإجمالي.</div></div>`:''}
    ${dsec('charts','مخططات أوامر العمل',`<div class="grid">
     <div class="card"><h3>الأوامر حسب المرحلة</h3><div class="ch" style="height:320px"><canvas id="g1"></canvas></div></div>
