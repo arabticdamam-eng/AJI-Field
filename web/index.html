@@ -2682,22 +2682,15 @@ const PDC_PP=['تصريح لم يُقدَّم','بانتظار الجهة الخ
 const PDC_TY={'الإيصال':'إيصال','الإحلال':'إحلال','التعزيز':'تعزيز','الربط':'ربط'};
 const PDC_NOGO=['160','161','162','165','180'];   // صرف المواد وإرجاعها وطلب التصريح لا تعني أن العمل بدأ
 const code3=v=>(String(v==null?'':v).match(/\d{3}/)||[''])[0];
-// آخر إفادة من «ملاحظات» الإسنادات (المالك 17-12): تُحذف وسوم التلوين، وتُقسَّم الملاحظة عند كل سطر و«//» وكل تاريخ — التاريخ في آخر الإفادة
-// (كتابة المهندس) أو في أولها («📅 2026-09-28: …» من الجدول اليومي) — وتُؤخذ الإفادة ذات أحدث تاريخ (اللاحقة عند التساوي)؛ وإفادة بلا تاريخ
-// كُتبت بعدها تُعدّ أحدث منها. ملاحظة بلا أي تاريخ: آخر سطر. الأرقام الهندية تُقرأ كالعربية.
 const PDC_DRE=/\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}/g;
 const pdcIso=x=>{ let m=/^(\d{4})\D(\d{1,2})\D(\d{1,2})$/.exec(x), y, mo, d; if(m){ y=m[1]; mo=m[2]; d=m[3]; } else { m=/^(\d{1,2})\D(\d{1,2})\D(\d{4})$/.exec(x); if(!m) return ''; y=m[3]; mo=m[2]; d=m[1]; }
   return +mo>=1&&+mo<=12&&+d>=1&&+d<=31?y+'-'+mo.padStart(2,'0')+'-'+d.padStart(2,'0'):''; };
-function pdcLastNote(t){ t=String(t==null?'':t).replace(/\[\/?(أحمر|أخضر|أزرق|برتقالي|بنفسجي)\]/g,''); const E=[];
-  t.split(/\r?\n|\/\//).forEach(seg=>{ const n=seg.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))); let pos=0, cur=null;
-    for(const m of n.matchAll(PDC_DRE)){ const d=pdcIso(m[0]); if(!d) continue; const end=m.index+m[0].length, before=seg.slice(pos,m.index), lead=/^[\s📅:،,.\-–—]*$/.test(before)||/^\s*:/.test(n.slice(end));
-      if(lead){ if(cur) E.push({tx:seg.slice(cur.s,m.index),d:cur.d}); else if(before.trim()) E.push({tx:before,d:''}); cur={s:m.index,d}; }
-      else { E.push({tx:seg.slice(cur?cur.s:pos,end),d:cur&&cur.d>d?cur.d:d}); cur=null; }
-      pos=end; }
-    if(cur) E.push({tx:seg.slice(cur.s),d:cur.d}); else if(seg.slice(pos).trim()) E.push({tx:seg.slice(pos),d:''}); });
-  const C=E.map((e,i)=>({i,d:e.d,tx:e.tx.replace(/📅/g,'').replace(/\s+/g,' ').replace(/^[\s:،,.\-–—|/]+|[\s،,\-–—|/]+$/g,'').trim()})).filter(e=>e.tx&&/[^\d\s\-\/.:]/.test(e.tx)||e.tx&&e.d);
-  if(!C.length) return ''; let w=null; C.forEach(e=>{ if(e.d&&(!w||e.d>=w.d)) w=e; }); if(!w) return C[C.length-1].tx;
-  const after=C.filter(e=>!e.d&&e.i>w.i); return (after.length?after[after.length-1]:w).tx; }
+// المالك 24-12: الإفادة الظاهرة في ملف PDC والباوربوينت وجدول 154 هي ما كتبه المهندس بعد آخر «//» في ملاحظات الإسنادات، كله كما هو.
+// بلا «//» تخرج فارغة (ليُحدّث المهندس إفادته)، و«//» ليس بعدها شيء يُرجع إلى ما قبلها.
+function pdcLastNote(t){ t=String(t==null?'':t).replace(/\[\/?(أحمر|أخضر|أزرق|برتقالي|بنفسجي)\]/g,''); if(t.indexOf('//')<0) return '';
+  t=t.split(/\r?\n/).filter(l=>!/^\s*📅 \d{4}-\d{2}-\d{2}: /.test(l)).join('\n');   /* أسطر الجدول اليومي تُكتب آلياً تحت كلام المهندس، فليست من إفادته */
+  const P=t.split('//').map(x=>x.replace(/📅/g,'').replace(/\s+/g,' ').replace(/^[\s:،,.\-–—|]+|[\s،,\-–—|]+$/g,'').trim());
+  for(let i=P.length-1;i>=0;i--) if(P[i]) return P[i]; return ''; }
 const pdcAdd=(d,n)=>{ if(!/^\d{4}-\d{2}-\d{2}/.test(d||'')||!(+n>=0)||n==='') return ''; const x=new Date(String(d).slice(0,10)+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+ +n); return x.toISOString().slice(0,10); };
 function pdcRow(o,ST){ const J=S.B.journey||[], at=n=>n?J.find(x=>x.kind!=='سلة'&&x.name===n):null, ix=c=>{ const x=J.find(j=>j.kind==='إجراء'&&String(j.code)===c); return x?x.i:null; };
   const la=code3(o.last_action), lc=code3(o.last_action_con), sa=jAct(la,o), sc=jAct(lc,o), ss=at(o.cur_stage||o.stage);
@@ -2751,7 +2744,7 @@ function p154Panel(list,go){ const box=$('#p154pan'); if(!box) return; const all
      <div style="overflow:auto;max-height:520px"><table class="jt" style="width:100%"><tr><th>أمر العمل</th><th>المكتب</th><th>الشهر</th><th>النوع</th><th>المقاول</th><th>الحالة</th><th>الإنجاز</th><th>الانتهاء المتوقع</th>${money?'<th>القيمة</th>':''}<th style="min-width:170px">${esc(LBL.munib_reason)}</th><th style="min-width:240px">${esc(LBL.notes)}</th></tr>
       ${L.slice(0,F.lim).map((r,i)=>`<tr data-p4i="${R.indexOf(r)}" style="cursor:pointer${r.out?';background:#FCE4D6':''}"><td><b>${esc(r.wo)}</b>${r.out?`<br><small style="color:#B23A48">خارج 154: ${esc(String(r.cur))}</small>`:''}</td><td>${esc(r.office)}</td><td>${P154_MN[+r.m.slice(5)-1]||''}</td><td>${esc(r.type)}</td><td>${esc(r.contr)}</td><td>${badge(r.s)}</td><td>${r.pr}%</td><td>${r.ee||'—'}${r.late>0?` <small style="color:#B23A48">(+${r.late} يوم)</small>`:''}</td>${money?`<td>${f0(r.val)}</td>`:''}${[r.rs,r.nt].map(x=>`<td title="${esc(x||'')}"><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;line-height:1.5;max-width:340px">${esc(x||'')}</div></td>`).join('')}</tr>`).join('')||'<tr><td colspan="11" class="muted">لا توجد أوامر مطابقة</td></tr>'}</table></div>
      ${L.length>F.lim?`<div style="text-align:center;margin-top:6px"><button id="p4more">عرض المزيد (${L.length-F.lim})</button></div>`:''}
-     <div class="muted" style="font-size:12px;margin-top:6px">الأوامر الواقفة الآن عند آخر إجراء استشاري 154. الحالة بقواعد لوحة PDC: متعثر = مشكلة تصريح أو تعثر مقاول أو لم يستلم المواد أو تجاوز الانتهاء المتوقع. التصريح من صفحة التصاريح، والجهة الخدمية من الإسنادات، وتعثر المقاول وأسبابه من المتعثرات، والمواد من رحلة أمر العمل، وبدء العمل ونسبته من المرحلة، وتاريخ البدء من الجدول اليومي، والملاحظة آخر إفادة في ملاحظات الإسنادات.</div>`;
+     <div class="muted" style="font-size:12px;margin-top:6px">الأوامر الواقفة الآن عند آخر إجراء استشاري 154. الحالة بقواعد لوحة PDC: متعثر = مشكلة تصريح أو تعثر مقاول أو لم يستلم المواد أو تجاوز الانتهاء المتوقع. التصريح من صفحة التصاريح، والجهة الخدمية من الإسنادات، وتعثر المقاول وأسبابه من المتعثرات، والمواد من رحلة أمر العمل، وبدء العمل ونسبته من المرحلة، وتاريخ البدء من الجدول اليومي، والملاحظة ما يُكتب بعد آخر «//» في ملاحظات الإسنادات، وتخرج فارغة إن لم تُكتب «//».</div>`;
     const re=()=>draw();
     const on=(id,ev,fn)=>{ const el=$('#'+id); if(el) el[ev]=fn; };
     on('p4of','onchange',e=>{ F.of=e.target.value; re(); }); on('p4c','onchange',e=>{ F.c=e.target.value; re(); }); on('p4ref','onchange',e=>{ F.ref=e.target.value||S.B.today; re(); });
