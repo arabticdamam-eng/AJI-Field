@@ -737,7 +737,7 @@ async function focusRun(){ const box=$('#fmain');
   try{ const r=await api('listForms',S.tok,FOCUS.ref); const f=(r.forms||[]).find(x=>x.id===FOCUS.id); if(!f) throw new Error('النموذج غير موجود — ربما لم يُرسل بعد');
     const M=await fmMeta(); let sg={sig:'',emp_no:''}; const ak=String((f.data||{}).author||'').trim(); if(fmNoSig(f)) sg=FM_NOSG; else if(f.sg) sg=f.sg; else if(ak){ try{ sg=await api('formSig',S.tok,ak); }catch(e){} }
     const o=r.order?Object.assign({},r.order):fmOrder(f.wo,f); $('#ftitle').textContent=(FK[f.kind]?FK[f.kind].t:'النموذج')+' '+(f.seq||'');
-    box.innerHTML=`<div class="bar"><button class="pri" id="fprint">🖨 طباعة / حفظ PDF</button><span class="muted">من شاشة الطباعة اختر «حفظ كـ PDF» أو شاركها</span></div><div id="fprev" style="overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:#fff">${(f.data||{}).src==='upload'?fmCoverHtml(f,o,M):fmPrintHtml(f,o,M,sg)}</div>`;
+    box.innerHTML=`<div class="bar"><button class="pri" id="fprint">🖨 طباعة / حفظ PDF</button><span class="muted">من شاشة الطباعة اختر «حفظ كـ PDF» أو شاركها</span></div><div id="fprev" style="overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:#fff">${fmIsUp(f)?fmUpHtml(f):fmPrintHtml(f,o,M,sg)}</div>`;
     $('#fprint').onclick=()=>printForm(f,o); }
   catch(e){ box.innerHTML=`<div class="err">${esc(e.message)}</div>`; } }
 // المالك 11-11: مهندس الموقع يعمل من التطبيق الميداني وحده — لا يُفتح له البرنامج الكامل؛ تبقى له صفحات الطباعة المفتوحة من الميداني فقط
@@ -1926,7 +1926,7 @@ function ctrSigModal(o){ const hold={sig:''}, lb=cpLbl(o.kind);
 function fmCtrSign(f,o,done,back){ const d=f.data||{}, ct=d.contractor||o.contractor||'';
   ctrSigModal({kind:f.kind, back, ctr:ct, sub:FK[f.kind].t+' '+f.seq+' · '+(o.maint?'إشعار الصيانة D9 ':'أمر العمل ')+(o.wo||'')+(ct?' · '+ct:''), name:d[CSK[f.kind]]||cpMem(ct), sig:d.ctr_sig,
     save:(nm,sg)=>api('fieldFormSign',S.tok,f.id,nm,sg), done:(sv,nm,sg)=>{ if(sv){ d.ctr_sig=sg; d[CSK[f.kind]]=nm; f.data=d; } done(sv); } }); }
-const fmCanSig=f=>!!(f&&CSK[f.kind]&&(f.data||{}).src!=='upload');
+const fmCanSig=f=>!!(f&&CSK[f.kind]&&!fmIsUp(f));
 async function qdMqModal(C,V,code){ const wo=!/^D9:/.test(String(V.ctx.key||'')), bq=code==='QTY'&&wo; if((bq||(wo&&code==='MEAS'))&&!S.items){ try{ await boqItemsLoad(); }catch(e){} } else if(!S.items) boqItemsLoad().then(()=>{ S.itemsL=null; }).catch(()=>{});
   const o=V.ctx.o, d=V.d, isQ=code==='QTY', Q=JSON.parse(JSON.stringify((isQ?d.qty:d.meas)||{})), F=C.forms[code], B0=((V.ext||{}).boq)||[], itm=c=>(S.items&&S.items.m&&S.items.m[c])||[], mq=!isQ&&wo, mEd=mq&&!!(d.meas&&(d.meas.rows||[]).length);
   if(mq&&!mEd) Q.rows=measFromBoq(B0,c=>((V.ext||{}).items||{})[c]&&V.ext.items[c][0]||itm(c)[0]);
@@ -3645,7 +3645,7 @@ function formMode(kind,o,back,then){
    <div style="display:flex;gap:8px;margin-top:10px"><span class="sp"></span><button onclick="closeModal()">إلغاء</button></div>`);
   $('#fm_new').onclick=()=>then(false); $('#fm_up').onclick=()=>then(true);
 }
-const fmNewForm=(kind,o,back)=>formMode(kind,o,back,up=>formEditor({kind,wo:o.key||o.wo,data:up?{src:'upload'}:{}},o,back));
+const fmNewForm=(kind,o,back)=>formMode(kind,o,back,up=>formEditor({kind,wo:o.key||o.wo,data:up?{up:'1'}:{}},o,back));
 
 // ── محرر المخالفة المختار (المالك 24-11، ثم 25-11): المحضر باسم مهندس آخر يُوقَّع بتوقيعه فوراً (تفويض ورقي) ويصله إعلام فقط ──
 const fmNoSig=f=>false, FM_NOSG={sig:'',emp_no:''};
@@ -3659,7 +3659,7 @@ async function fmApDo(id,after){
 async function formEditor(f,o,back){
   let M; try{ M=await fmMeta(); }catch(e){ return toast(e.message); }
   const kind=f.kind, K=FK[kind], isNew=!f.id, ro=!isNew&&!f.can, d=JSON.parse(JSON.stringify(f.data||{}));
-  const UP=d.src==='upload';   // «نسخة جاهزة»: المرفق هو الوثيقة، والحقول أقلّها
+  const UP=fmIsUp({data:d});   // «نسخة جاهزة»: المرفق هو الوثيقة، والحقول أقلّها
   let photos=(f.photos||[]).slice(), fresh=[], busy=0; const prev={};
   if(isNew){ const ct=M.contracts.find(c=>c.short===o.contractor||c.name===o.contractor);
     Object.assign(d,{date:S.B.today,time:nowHM(),contractor:ct?ct.name:(o.contractor||''),location:o.district||'',author:S.B.user.name,stamp:'1'});
@@ -3697,7 +3697,7 @@ async function formEditor(f,o,back){
    <div class="card" style="margin:10px 0"><h3>الصور <span class="muted" id="fphn"></span></h3><div id="fph" class="phs"></div>
      ${ro?'':'<label class="upl">📷 تصوير بالكاميرا<input type="file" id="fphc" data-img="1" data-cam="1" style="display:none"></label> <label class="upl">🖼 إضافة صور<input type="file" id="fphf" data-img="1" multiple style="display:none"></label> <span id="fphp" class="muted"></span><div class="muted" style="font-size:12px;margin-top:6px">صورة الكاميرا تُختم بشعار الشركة والوقت والموقع ورقم الأمر والحي واسم المهندس، ويلزمها السماح بالموقع. صور المعرض تُرفع بلا ختم. صورة واحدة تفتح نافذة القص والتدوير قبل الرفع، ولقص صورة غير مختومة اضغط ✂ عليها.</div>'}</div>
    <div class="card" style="margin:10px 0${UP?';border-color:var(--acc)':''}"><h3>النسخة المرفقة ${UP?'<span class="pill p-w">مطلوبة</span>':''}<span class="muted" id="fscn"></span></h3>
-     <div class="muted" style="font-size:12px;margin-bottom:6px">${UP?'هذه هي وثيقة السجل. ارفع ملف PDF أو صورة، أو صوّرها بالكاميرا — ويُطبع معها غلاف مختصر بالترقيم.':'نسخة '+esc(K.t)+' موقّعة بخط اليد أو محضر قديم: ارفع ملف PDF أو صورة، أو صوّره بالكاميرا. تُطبع مع النموذج في صفحة مستقلة ليوقّعها المقاول ويُعلّقها.'}</div>
+     <div class="muted" style="font-size:12px;margin-bottom:6px">${UP?'هذه هي وثيقة السجل. ارفع ملف PDF أو صورة، أو صوّرها بالكاميرا — وهو وحده ما يُعرض ويُطبع؛ لا يبني البرنامج نموذجاً من عنده.':'نسخة '+esc(K.t)+' موقّعة بخط اليد أو محضر قديم: ارفع ملف PDF أو صورة، أو صوّره بالكاميرا. تُطبع مع النموذج في صفحة مستقلة ليوقّعها المقاول ويُعلّقها.'}</div>
      <div id="fsc" class="phs"></div>
      ${ro?'':'<label class="upl">📷 تصوير النسخة<input type="file" id="fscc" data-img="1" data-cam="1" style="display:none"></label> <label class="upl">📎 رفع ملف (PDF أو صورة)<input type="file" id="fscf" accept="application/pdf,image/*" multiple style="display:none"></label> <span id="fscp" class="muted"></span>'}</div>
    ${CSK[kind]&&!UP&&!ro?`<div class="card" style="margin:10px 0"><h3>✍ توقيع ممثل المقاول <span class="muted" style="font-size:12px;font-weight:normal">اختياري — يُطبع في خانة توقيع المقاول ويُحفظ مع حفظ النموذج</span></h3>${ctrSig(d.ctr_sig)?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span>التوقيع الحالي:</span>${ctrSig(d.ctr_sig)}<span class="muted" style="font-size:12px">ارسم توقيعاً جديداً ليحلّ محلّه، أو اترك المربع فارغاً ليبقى</span></div>`:''}${cpHtml('fcpad')}</div>`:''}
@@ -3786,6 +3786,12 @@ async function formEditor(f,o,back){
 const A4_H=990;
 function fitOnePage(p){ const el=p.querySelector('.pf'); if(!el) return; el.style.zoom=''; const w=Math.round((210-18)*96/25.4); p.style.cssText='display:block;position:absolute;left:-9999px;top:0;width:'+w+'px;background:#fff'; const h=el.scrollHeight; p.style.cssText=''; if(h>A4_H) el.style.zoom=String(Math.max(0.5,Math.floor(A4_H/h*1000)/1000)); }
 // غلاف مختصر لنسخة جاهزة: أهم ما فيه الترقيم، ليُؤرشف الورق ويُراجع برقمه في النظام
+/* المالك 26-12: «نسخة جاهزة» وثيقتها الملف المرفوع وحده — لا يبني لها البرنامج نموذجاً ولا غلافاً ولا يضع عليها اسم الرافع ولا توقيعه؛ تبقى مسجَّلة برقمها ومحتسبة */
+const fmIsUp=f=>{ const d=(f&&f.data)||{}; return d.up==='1'||d.src==='upload'; };
+const fmScans=f=>((f&&f.photos)||[]).filter(x=>x&&x.sc==='1');
+function fmUpHtml(f){ const SC=fmScans(f), t=esc((FK[f.kind]?FK[f.kind].t:'النموذج')+' '+(f.seq||''));
+  if(!SC.length) return `<div style="padding:16px" class="muted">${t} — نسخة مرفوعة، ولم يُرفع ملفها بعد.</div>`;
+  return SC.map(x=>/pdf/i.test(String(x.mt||''))?`<div style="padding:14px"><a href="${esc(phView(x.id))}" target="_blank" rel="noopener">📄 ${esc(x.name||t)}</a> <span class="muted">ملف PDF — يُفتح ويُطبع من نافذته</span></div>`:`<div class="scpg"><img src="${phUrl(x.id,1600)}" style="max-width:100%"></div>`).join(''); }
 function fmCoverHtml(f,o,M){
   const d=f.data||{}, e=x=>esc(x==null?'':x), L=M.logos||{}, K=FK[f.kind]||{t:''};
   const isMt=d.src2==='maint'||!!o.maint;
@@ -3811,19 +3817,22 @@ async function printForm(f,o){
   o=o||fmOrder(f.wo,f); toast('جارٍ تجهيز الطباعة…');
   let sg=fmNoSig(f)?FM_NOSG:(f.sg||{sig:'',emp_no:''}); const ak=String(f.data.author||'').trim(); S.sigC=S.sigC||{}; if(f.sg&&ak&&!fmNoSig(f)) S.sigC[ak]=f.sg; if(!f.sg&&ak&&!fmNoSig(f)){ try{ sg=S.sigC[ak]||(S.sigC[ak]=await api('formSig',S.tok,ak)); }catch(e){} }
   let p=$('#prt'); if(!p){ p=document.createElement('div'); p.id='prt'; document.body.appendChild(p); }
-  // «نسخة جاهزة»: لا حقول ليبني منها البرنامج نموذجاً — غلاف مختصر بالترقيم، ثم المرفق (قرار المالك 02-11)
-  const isUp=(f.data||{}).src==='upload';
-  p.innerHTML=isUp?fmCoverHtml(f,o,M):fmPrintHtml(f,o,M,sg);
-  await Promise.all([...p.querySelectorAll('img')].map(im=>im.complete?1:new Promise(r=>{ im.onload=im.onerror=r; setTimeout(r,12000); })));
-  if(!isUp) fitOnePage(p);
+  const isUp=fmIsUp(f);
+  const SC=fmScans(f), pdfs=SC.filter(x=>/pdf/i.test(String(x.mt||''))), imgs=SC.filter(x=>!/pdf/i.test(String(x.mt||'')));
+  const openPdfs=()=>{ toast(pdfs.length+' مرفق PDF يُطبع من نافذته'); pdfs.forEach(x=>window.open(phView(x.id),'_blank','noopener')); };
+  if(isUp){ /* النسخة المرفوعة: ملفها وحده */ p.innerHTML='';
+    if(!SC.length) return toast('لم يُرفع ملف هذه النسخة بعد');
+    if(!imgs.length) return openPdfs(); }
+  else { p.innerHTML=fmPrintHtml(f,o,M,sg);
+    await Promise.all([...p.querySelectorAll('img')].map(im=>im.complete?1:new Promise(r=>{ im.onload=im.onerror=r; setTimeout(r,12000); })));
+    fitOnePage(p); }
   // the attached copy prints after the form, a page each, so the contractor signs it by hand and posts it (the owner, 31/10)
-  const SC=(f.photos||[]).filter(x=>x.sc==='1'), pdfs=SC.filter(x=>/pdf/i.test(String(x.mt||''))), imgs=SC.filter(x=>!/pdf/i.test(String(x.mt||'')));
   if(imgs.length){ const box=document.createElement('div'); box.id='prtsc';
-    box.innerHTML=imgs.map(x=>`<div class="scpg"><div class="scph">${esc(FK[f.kind]?FK[f.kind].t:'')} ${esc(f.seq||'')} — النسخة المرفقة${x.name?' · '+esc(x.name):''}</div><img src="${phUrl(x.id,1600)}"></div>`).join('');
+    box.innerHTML=imgs.map(x=>`<div class="scpg">${isUp?'':`<div class="scph">${esc(FK[f.kind]?FK[f.kind].t:'')} ${esc(f.seq||'')} — النسخة المرفقة${x.name?' · '+esc(x.name):''}</div>`}<img src="${phUrl(x.id,1600)}"></div>`).join('');
     p.appendChild(box);
     await Promise.all([...box.querySelectorAll('img')].map(im=>im.complete?1:new Promise(r=>{ im.onload=im.onerror=r; setTimeout(r,15000); }))); }
   printNamed(fmFileName(f,o));
-  if(pdfs.length) setTimeout(()=>{ toast(pdfs.length+' مرفق PDF يُطبع من نافذته'); pdfs.forEach(x=>window.open(phView(x.id),'_blank','noopener')); },600);
+  if(pdfs.length) setTimeout(openPdfs,600);
 }
 // بيانات المقاول الثابتة للمحضر، واسم ملف المخالفة عند الطباعة (المالك 13-11): رقم الأمر أو الإشعار - المقاول - نوع المخالفة ورقمها لدى المقاول
 // المالك 22-11: الاسم قد يكون محفوظاً بصيغة أخرى («شركة مستورة»، «شركة عباجه») — يُطابَق بعد إسقاط «شركة/مؤسسة» وتوحيد الهمزات والتاء المربوطة
