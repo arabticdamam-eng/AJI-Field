@@ -3251,12 +3251,12 @@ const money=v=>(+v||0)?(+v).toLocaleString('en'):'';
 function fmCell(o,k){ const n=+(k==='vio'?o.vio_n:k==='mom'?o.mom_n:o.site_n)||0; return `<span class="fmb ${n?(k==='vio'?'fmv':k==='mom'?'fmm':'fms'):'fm0'}" data-fg="${k}" data-wo="${esc(o.key)}" title="${n?'فتح':'إضافة'} ${FG[k].t}">${n?(k==='vio'?'⚠️ ':k==='mom'?'📝 ':'📍 ')+n:'＋'}</span>`; }
 async function fmMeta(){ if(!S.meta) S.meta=await api('formsMeta',S.tok); return S.meta; }
 // المالك 16-11: سطر الاعتماد في محاضر المخالفات — مسمّى واسم للصيانة والطوارئ وآخران للإنشاءات، يغيّرهما المدير
-async function vioApprUI(){ let M; try{ M=await fmMeta(); }catch(e){ return toast(e.message); } const A=M.appr||{mt:{},cn:{}}, row=(k,lb)=>`<div style="margin-top:10px"><b>${lb}</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><label style="flex:2;min-width:220px">المسمّى<input id="va_${k}_t" value="${esc((A[k]||{}).t||'')}"></label><label style="flex:1;min-width:160px">الاسم<input id="va_${k}_n" value="${esc((A[k]||{}).n||'')}"></label></div></div>`;
+async function vioApprUI(){ let M; try{ M=await fmMeta(); }catch(e){ return toast(e.message); } const A=M.appr||{mt:{},cn:{},q1:{},q2:{}}, row=(k,lb)=>`<div style="margin-top:10px"><b>${lb}</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><label style="flex:2;min-width:220px">المسمّى<input id="va_${k}_t" value="${esc((A[k]||{}).t||'')}"></label><label style="flex:1;min-width:160px">الاسم<input id="va_${k}_n" value="${esc((A[k]||{}).n||'')}"></label></div></div>`;
   modal(`<h3 style="margin-top:0">⚙ اعتماد محاضر المخالفات</h3><div class="muted">يُطبع في سطر الاعتماد أسفل محضر مخالفة السلامة ومحضر مخالفة الجودة: «اعتماد + المسمّى» ثم الاسم. خانة التوقيع تبقى فارغة.</div>
-   ${row('mt','الصيانة والطوارئ')}${row('cn','الإنشاءات')}<div class="err" id="vaerr"></div>
+   ${row('mt','الصيانة والطوارئ')}${row('cn','الإنشاءات')}<div class="muted" style="margin-top:14px">«محضر الغرامة» لمخالفات جودة الإنشاءات في القطيف والخبر — له توقيعان:</div>${row('q1','محضر الغرامة: التوقيع الأيمن')}${row('q2','محضر الغرامة: التوقيع الأيسر')}<div class="err" id="vaerr"></div>
    <div style="display:flex;gap:8px;margin-top:12px"><button class="pri" id="vasave">حفظ</button><span class="sp"></span><button onclick="closeModal()">إلغاء</button></div>`);
   $('#vasave').onclick=async()=>{ const g=k=>({t:$('#va_'+k+'_t').value.trim(),n:$('#va_'+k+'_n').value.trim()}); $('#vasave').disabled=true;
-    try{ const r=await api('vioApprSave',S.tok,{mt:g('mt'),cn:g('cn')}); if(S.meta) S.meta.appr=r; closeModal(); toast('حُفظ — يظهر في المحاضر المطبوعة من الآن'); }catch(e){ $('#vaerr').textContent=e.message; $('#vasave').disabled=false; } }; }
+    try{ const r=await api('vioApprSave',S.tok,{mt:g('mt'),cn:g('cn'),q1:g('q1'),q2:g('q2')}); if(S.meta) S.meta.appr=r; closeModal(); toast('حُفظ — يظهر في المحاضر المطبوعة من الآن'); }catch(e){ $('#vaerr').textContent=e.message; $('#vasave').disabled=false; } }; }
 // المالك 16-11: «نموذج رصد مخالفة لأعمال المقاولين حسب بنود العقد الموحد» — النموذج المساعد لمخالفة السلامة في الصيانة والطوارئ:
 // علامة ✓ في مربع بند المخالفة، وخانتا «تكرار» و«إصابة» فارغتان. البند القديم الترقيم (1-2-19ج-ثالثاًN) يقابل الجديد (18-2-1-ب-ثالثا-N).
 function safCode(code){ const c=String(code||'').replace(/[\u064B-\u0652\s]/g,''); let m=c.match(/^18-2-1-ب-(ثالثا|ثانيا)-?(\d+)$/); if(m) return '18-2-1-ب-'+m[1]+'-'+m[2];
@@ -3797,6 +3797,9 @@ const fmScans=f=>((f&&f.photos)||[]).filter(x=>x&&x.sc==='1');
 function fmUpHtml(f){ const SC=fmScans(f), t=esc((FK[f.kind]?FK[f.kind].t:'النموذج')+' '+(f.seq||''));
   if(!SC.length) return `<div style="padding:16px" class="muted">${t} — نسخة مرفوعة، ولم يُرفع ملفها بعد.</div>`;
   return SC.map(x=>/pdf/i.test(String(x.mt||''))?`<div style="padding:14px"><a href="${esc(phView(x.id))}" target="_blank" rel="noopener">📄 ${esc(x.name||t)}</a> <span class="muted">ملف PDF — يُفتح ويُطبع من نافذته</span></div>`:`<div class="scpg"><img src="${phUrl(x.id,1600)}" style="max-width:100%"></div>`).join(''); }
+/* أي مخالفة جودة تُطبع بـ«محضر الغرامة»: إنشاءات (لا صيانة ولا طوارئ ولا رقم يبدأ بـ4) في مكتبي القطيف والخبر */
+const QK_OFFICES=['القطيف','الخبر'];
+function fmQkForm(f,o){ o=o||{}; const d=(f&&f.data)||{}; if(!f||f.kind!=='quality') return false; if(d.src==='maint'||o.maint||String(o.wo||f.wo||'').replace(/^D9:/,'').charAt(0)==='4') return false; return QK_OFFICES.includes(String(f.office||o.office||'').trim()); }
 function fmCoverHtml(f,o,M){
   const d=f.data||{}, e=x=>esc(x==null?'':x), L=M.logos||{}, K=FK[f.kind]||{t:''};
   const isMt=d.src2==='maint'||!!o.maint;
@@ -3887,6 +3890,27 @@ function fmPrintHtml(f,o,M,sg){
      <tr class="hbar"><td colspan="6">اعتماد ${e(AP.t)}</td></tr>
      <tr style="height:52px"><td>اسم ${e(AP.t)}</td><td class="v">${e(AP.n)}</td><td>التوقيع</td><td></td><td>التاريخ</td><td></td></tr></table></div>
      <div style="position:relative;break-inside:avoid"><div style="margin-top:14px">في حالة امتناع المقاول عن التوقيع يتم ذكر السبب</div><div class="line" style="height:auto;min-height:22px;padding-top:4px;color:#1F4E9A;white-space:pre-wrap">${e(d.contractor_note||'')}</div>${st?`<img class="stamp" src="${L.stamp}" style="position:absolute;left:6%;top:-6px">`:''}</div>${more}</div>${mtT?fmSafHelper(f,d,M,{dpt,cir,office:f.office||o.office,cno:cNo,wo:woT,logo:L.se,con:FULLC(d.contractor)||f.contractor||''}):''}`; }
+  if(f.kind==='quality'&&fmQkForm(f,o)){ /* المالك 27-12: «محضر الغرامة» القديم (كما طُبع حتى 16-11) لمخالفات جودة الإنشاءات في القطيف والخبر؛ الدمام والصيانة والطوارئ على Form-26 */
+    const mny=v=>(+v||0)?(+v).toLocaleString('en'):'', its=items.filter(it=>it.text||it.code||+it.price); if(!its.length) its.push({});
+    const QA=M.appr||{}, q1=QA.q1||{t:'مدير دائرة الإنشاءات',n:''}, q2=QA.q2||{t:'مدير إدارة تخطيط الشبكات والإنشاءات',n:''}, yr=/^\d{4}/.test(String(d.date||''))?String(d.date).slice(0,4):String((f.created_at||S.B.today||'')).slice(0,4);
+    const mg=x=>`<div style="width:44%"><div class="mgr">${e(x.t)}</div><div style="margin-top:16px">الاسم : <b style="margin-right:14px">${e(x.n)}</b></div><div class="line"></div><div style="margin-top:16px">التوقيع</div><div class="line"></div></div>`;
+    return `<div class="pf qua"><div class="page"><div class="logos" style="padding:0">${L.se?`<img src="${L.se}">`:''}<span></span></div>
+     <table style="width:70%"><tr><td class="b" style="width:24%">رقم المحضر</td><td class="c b" style="width:26%">${fmNo(f)}</td><td class="c b g">غرامات العقد ${e(yr)}</td></tr></table>
+     <div class="hbar">بيانات امر العمل</div>
+     <table style="width:92%;margin:0 auto"><tr><td class="b">${WOL}</td><td class="c b">${e(o.wo||woNum(f.wo))}</td><td class="b">المقاول</td><td class="c b">${e(FULLC(d.contractor))}</td></tr>
+     <tr><td class="b">نوع المشروع</td><td class="c b">${e(o.type||'')}</td><td class="b">المكتب</td><td class="c b">${e(f.office||o.office||'')}</td></tr></table>
+     <div class="hbar">وصف المخالفة</div>
+     <div class="bx c b" style="width:92%;margin:0 auto;padding:12px 8px;min-height:40px;white-space:pre-wrap">${e(d.desc)}</div>
+     ${ph[0]?`<img class="pimg" src="${ph[0]}" style="margin-top:6px;max-width:62%">`:''}
+     <table style="margin-top:4px"><tr><td class="b">التاريخ</td><td class="c b">${e(d.date)}</td><td class="b">الوقت</td><td class="c b">${e(d.time)}</td><td class="b">الموقع</td><td class="c">${e(d.location)}</td></tr></table>
+     <table style="margin-top:8px"><colgroup><col style="width:5%"><col style="width:47%"><col style="width:16%"><col style="width:16%"><col style="width:16%"></colgroup>
+     <tr><td class="c b">م</td><td class="c b">بند الغرامة</td><td class="c b">الكمية</td><td class="c b">قيمة الغرامة</td><td class="c b">الاجمالي</td></tr>
+     ${its.map((it,i)=>`<tr><td class="c b">${it.text?i+1:''}</td><td class="c">${e(it.text)}</td><td class="c">${e(it.text?it.qty:'')}</td><td class="c">${mny(it.price)}</td><td class="c">${mny((+it.qty||0)*(+it.price||0))}</td></tr>`).join('')}
+     <tr><td colspan="3" style="border:none"></td><td class="c g">الاجمالي</td><td class="c g b">${mny(tot)}</td></tr></table>
+     <table style="margin-top:14px"><tr style="height:90px"><td class="b" style="width:22%">افادة المقاول :</td><td style="width:78%;white-space:pre-wrap">${e(d.statement||d.contractor_note||'')}</td></tr></table>
+     <div style="margin-top:12px;line-height:2"><b>الاسم :</b> ${e(d.contractor_rep)}<div style="display:flex;align-items:center;gap:40px;min-height:44px"><b>التوقيع :</b><span>${ctrSig(d.ctr_sig)}</span></div></div>
+     <div style="margin-top:10px;line-height:2"><b>محرر المخالفة:</b> <span style="margin-right:40px">${e(d.author)}</span><div style="display:flex;align-items:center;gap:40px;min-height:50px"><b>التوقيع :</b><span>${sig}</span></div></div>
+     <div style="display:flex;justify-content:space-between;margin-top:18px">${mg(q1)}${mg(q2)}</div></div>${more}</div>`; }
   if(f.kind==='quality'){
     // maintenance & emergency (numbers starting with 4): the company's bilingual «Violation Report» form; construction keeps the form below
     { // المالك 16-11: Form-26 للإنشاءات والصيانة والطوارئ معاً — the company's «Form-26» (نموذج محضر مخالفة) as issued: grey label cells, black borders; one page per violation item
